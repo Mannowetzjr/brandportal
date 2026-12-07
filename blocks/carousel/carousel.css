@@ -1,0 +1,105 @@
+/* stylelint-disable no-descending-specificity -- control states grouped together */
+
+.carousel .carousel-track {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  border-radius: var(--radius-m);
+}
+
+.carousel .carousel-track::-webkit-scrollbar {
+  display: none;
+}
+
+.carousel .carousel-slide {
+  flex: 0 0 100%;
+  margin: 0;
+  scroll-snap-align: start;
+  background-color: var(--nb-linen);
+}
+
+.carousel .carousel-slide picture,
+.carousel .carousel-slide img {
+  display: block;
+  width: 100%;
+  height: 420px;
+  object-fit: contain;
+}
+
+.carousel .carousel-caption {
+  padding: 12px 20px 16px;
+  background-color: var(--nb-white);
+  font-size: var(--body-font-size-s);
+  line-height: 1.6;
+}
+
+.carousel .carousel-caption p {
+  margin: 0;
+}
+
+.carousel .carousel-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--gap-md);
+  margin-top: var(--gap-md);
+}
+
+.carousel .carousel-counter {
+  margin: 0;
+  color: var(--text-color-muted);
+  font-size: var(--body-font-size-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.carousel .carousel-prev,
+.carousel .carousel-next {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid var(--nb-deep-green);
+  border-radius: 50%;
+  background-color: transparent;
+  cursor: pointer;
+  transition: background-color var(--transition);
+}
+
+.carousel .carousel-prev::after,
+.carousel .carousel-next::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border-top: 2px solid var(--nb-deep-green);
+  border-right: 2px solid var(--nb-deep-green);
+  transform: translate(-65%, -50%) rotate(45deg);
+}
+
+.carousel .carousel-prev::after {
+  transform: translate(-35%, -50%) rotate(-135deg);
+}
+
+.carousel .carousel-prev:hover:not(:disabled),
+.carousel .carousel-next:hover:not(:disabled) {
+  background-color: var(--nb-lime);
+}
+
+.carousel .carousel-prev:disabled,
+.carousel .carousel-next:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+@media (width < 600px) {
+  .carousel .carousel-slide picture,
+  .carousel .carousel-slide img {
+    height: 280px;
+  }
+}

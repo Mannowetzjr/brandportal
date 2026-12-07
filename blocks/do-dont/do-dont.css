@@ -1,0 +1,79 @@
+.do-dont .do-dont-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--gap-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.do-dont .do-dont-item {
+  margin: 0;
+  border-bottom: 4px solid var(--nb-fern);
+}
+
+.do-dont .do-dont-item.do-dont-dont {
+  border-bottom-color: var(--nb-alert);
+}
+
+.do-dont .do-dont-visual {
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+  overflow: hidden;
+  background-color: var(--nb-linen);
+  line-height: 0;
+}
+
+.do-dont .do-dont-visual img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+}
+
+.do-dont .do-dont-swatch {
+  border: 1px solid var(--border-color);
+}
+
+.do-dont .do-dont-dont .do-dont-visual img {
+  filter: saturate(0.6);
+}
+
+.do-dont .do-dont-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 4px;
+  color: var(--nb-fern);
+  font-weight: 800;
+}
+
+.do-dont .do-dont-dont .do-dont-label {
+  color: var(--nb-alert);
+}
+
+.do-dont .do-dont-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: var(--nb-fern);
+  color: var(--nb-white);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.do-dont .do-dont-dont .do-dont-icon {
+  background-color: var(--nb-alert);
+}
+
+.do-dont .do-dont-text {
+  padding-bottom: 12px;
+  font-size: var(--body-font-size-s);
+  line-height: 1.6;
+}
+
+.do-dont .do-dont-text p {
+  margin: 0;
+}

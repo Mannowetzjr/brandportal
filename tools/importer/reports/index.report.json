@@ -1,0 +1,14 @@
+{
+  "status": "success",
+  "url": "https://styleguide.audi.com/index.html",
+  "path": "index",
+  "timestamp": "2026-12-07T20:50:54.773Z",
+  "title": "Nature's Bounty Brand Portal",
+  "sourceTitle": "404 - Not found",
+  "sections": 2,
+  "fragments": [
+    "nav",
+    "footer"
+  ],
+  "importScript": "0726f5adcc6e"
+}

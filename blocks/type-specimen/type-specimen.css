@@ -1,0 +1,47 @@
+.type-specimen .type-specimen-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.type-specimen .type-specimen-item {
+  margin: 0;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.type-specimen .type-specimen-item:first-child {
+  border-top: 1px solid var(--border-color);
+}
+
+.type-specimen .type-specimen-label {
+  margin: 0 0 8px;
+  color: var(--nb-leaf-green);
+  font-size: var(--body-font-size-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.type-specimen .type-specimen-sample {
+  margin: 0;
+  color: var(--nb-deep-green);
+  font-family: var(--heading-font-family);
+  line-height: 1.1;
+  letter-spacing: var(--letter-spacing-heading);
+  overflow-wrap: anywhere;
+}
+
+.type-specimen .size-xl { font-size: clamp(44px, 7vw, 88px); }
+.type-specimen .size-l { font-size: clamp(32px, 5vw, 56px); }
+.type-specimen .size-m { font-size: clamp(24px, 3vw, 32px); }
+
+.type-specimen .size-s {
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+.type-specimen .size-xs {
+  font-size: 16px;
+  line-height: 1.6;
+}

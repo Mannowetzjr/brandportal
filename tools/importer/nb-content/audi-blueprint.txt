@@ -1,0 +1,50 @@
+[Brand Appearance] Progressive Premium (progressive-premium): Text | Text,Image,Text | Text,Image,Text | Text,Image,Text | |,Text
+[Basics] Rings (rings): Text | Animated Typography | File Download,Text | Content Canvas | Text,Image,Text | Text,Image,Text | Image,File Download | Image | Text,Slider,Text | Text,Collapsed Content | Text,Ring Calculator | Text,Dont's | |,Text
+[Basics] Brand Claim (brand-claim): Text,File Download,Text | Content Canvas | Text,Image | Text,Slider | Text,Content Canvas | Text,Image | Image | Text,Image | Text,Slider | File Download | Text,Dont's | |,Text
+[Basics] Colours (colours): Text | Content Canvas | File Download | Text,Dont's,Colors | Text,Dont's,Colors | Text | Text,Text,Dont's,Colors,Colors | Text | Text,Text,Dont's,Colors,Colors | File Download | |,Text
+[Basics] Typography (typography): Text | Animated Typography | File Download,Text | Content Canvas | Text,Image | Text,Slider,Text | Text,File Download,Text | Text,Dont's | |,Text
+[Basics] Layout Structure (layout-structure): Text | Content Canvas | Text,Slider | Text,Dont's | |,Text
+[Basics] Imagery (imagery): Text | Media Block | Media Block | Media Block,Image | Text,Content Canvas | Media Block,Content Canvas | Media Block,Image | Media Block,Content Canvas | Media Block,Content Canvas | Text | Content Canvas | Text | |,Text
+[Basics] Illustration (illustration): Text | Text,Content Canvas | Text,Dont's | Text,Dont's | Text,Dont's | Text,Dont's | Text,Dont's | Text,Dont's | Text,Dont's | Text,Dont's | Text,Dont's | Text,Content Canvas | Text,Dont's | Text,Image | |,Text
+[Basics] Icons (icons): Text | Text,Content Canvas | Text,Image | Text,Slider | Text,Slider | Text,Dont's | Text,Slider | Text,Image | Collapsed Content | Text,Dont's | Text,Dont's | |,Text
+[Basics] Animation (animation): Text | Text,Image | Text,Video Player,Video Player,Video Player | Media Block,Media Block,Media Block,Media Block,Media Block | |,Text
+[Basics] Tone of Voice (tone-of-voice): Text | Text,Text,Text | Image,Text,Text | Text,Text | Text,Dont's,Callout | Image,Text,Text | Text,Text | Text,Dont's,Callout | Dont's,Callout | Dont's,Callout | Image,Text,Text | Text,Text | Text,Dont's,Callout | Image,Text,Text | Text,Text | Text,Dont's,Callout | Dont's,Text | Dont's,Callout | |,Text
+[Basics] Sound (sound): Text | Text | Text,File Download | Text,Audio Player,File Download | Text | Audio Player | Text,File Download | |,Text
+[Communication Media] Advertisements (advertisements): Text | Content Canvas | Text,Video Player,Collapsed Content | Text,Slider | Text,Distance Calculator | Text,Dont's | |,Text
+[Communication Media] Literature (literature): Text | Text,Content Canvas | Text,Image,Image,Image,Image,Image,Image,Image,Image,Image,Image | Text,Dont's | |,Text
+[Communication Media] Online Banners (online-banners): Text | Content Canvas | Text,Video Player,Collapsed Content | Text,Slider | Text,Image | Text,Distance Calculator,Collapsed Content | Text,Dont's | |,Text
+[Communication Media] Dealer Advertisement (dealer-advertisement): Text | Content Canvas | Text,Image | Text | Text,Dont's | Dont's | Dont's,Text | Collapsed Content | Text,Distance Calculator | Text,Image | Text | Text | Text,Dont's | |,Text
+[Communication Media] Newsletter (newsletter): Text | Content Canvas | Text | Image,Image,Image,Image,Image | Text | Text,Dont's,Dont's | Text,Dont's,Dont's | Text,Dont's,Collapsed Content | Text,Image | Text,Dont's | |,Text
+[Communication Media] Introduction (introduction): Text,Image,Text,Image,Text | Text,Image,Collapsed Content | Text,Slider | File Download | Text,Content Canvas | Text,Dont's | Text,Dont's | Text,Dont's | Text,Dont's | |,Text
+[Communication Media] Radio Commercials (radio-commercials): Text | Text,File Download | Text | Text | Text,Dont's,Dont's | Text,Image | |,Text
+[Communication Media] Facebook (facebook): Text,Image,Text | Text,Image,Dont's | Text,Image | Text,Image | Image | Image | Image | Image | Text | Image | Image | Text,Dont's | |,Text
+[Communication Media] Instagram (instagram): Text,Image,Text | Text,Image | Text,Image | Image | Image | Text | Image | Image | Image | Text,Image | Image | Image | Text | Image | Image | Text,Dont's | |,Text
+[Communication Media] LinkedIn (linkedin): Text,Image,Text | Text,Image,Text | Dont's | Text,Image | Image | Image | Text,Image | Text,Image | Image | Image | Text,Dont's | |,Text
+[Communication Media] X (x): Text,Image,Text | Text,Image,Text | Dont's | Text,Image | Text,Image,Image,Image,Image | Text,Dont's | |,Text
+[Communication Media] Youtube (youtube): Text,Image,Text | Text,Image,Dont's | Text,Image | Text,Image,Text | Text,Image,Dont's | File Download | Collapsed Content | Text | Slider,Text | Text,Image | File Download | Collapsed Content | Text,Image,Image,Image,Image | Text,Dont's | |,Text
+[Communication Media] Badge (badge): Text | Content Canvas | Text,Image | Text,File Download,Text | Text,Slider,Text | Image | Text,Image | Text,Dont's | |,Text
+[Communication Media] Imagery (imagery): Media Block | Media Block | Image,Text,Content Canvas | Image,Media Block | Image | |,Text
+[Communication Media] Car Sound (car-sound): Text | Text,Audio Player | Text,File Download | |,Text
+[Communication Media] Responsible Marketing (responsible-marketing): Text | |,Text
+[Communication Media] AI label (ai-label): Text | Content Canvas | Text,Slider | Text | Text,Image | File Download | Text,Image | Text,Dont's | Text | Dont's | |,Text
+[Corporate Branding] Wordmarks (wordmarks): Text | Text,Content Canvas | Text,Image,Text | Text,Slider | Content Canvas,Text | Image,File Download | Text,File Download | Text,Dont's | |,Text
+[Corporate Branding] Vehicle Lettering (vehicle-lettering): Text | Text,Content Canvas | Text | Text,Slider | Text,Image | Text,Dont's,Collapsed Content | Image,File Download | Text,Image | Text,Collapsed Content | Text | Text,Dont's | |,Text
+[Corporate Branding] Textiles (textiles): Text,File Download | |,Text
+[Motion Pictures] Motion Branding (motion-branding): Text | Text,Video Player,Text | Dont's | Text,File Download | Text | Table | Table | Table,Text | Table,Text | Text,Dont's | Text,Video Player | Text,Slider | |,Text,Dont's | Text | Text,Image | Text,Video Player | Text,Image | Text,Slider | Text,Slider | Text | Text,Dont's | |,Text
+[Motion Pictures] Explanatory Films (explanatory-films): Text | Text,Content Canvas | Text | Text,Collapsed Content | Text,Image,Collapsed Content | Image,Collapsed Content | Text,Image,Video Player | Text,Image,Collapsed Content | Text | Text | |,Text
+[Motion Pictures] Animated Typography (animated-typography): Text | Content Canvas | Text,Dont's | Text,Dont's | Text,Video Player,Text,Image | Video Player,Text,Image | Text,Dont's | Image | Text,Video Player,Text,Collapsed Content | Text,Video Player,Text,Collapsed Content | Text,Video Player,Text,Collapsed Content | Text,Dont's | |,Text
+[Co-Branding] Introduction (introduction): Text | Content Canvas | Text | Image,Image,Image | Text,Image | |,Text
+[Co-Branding] Endorsement (endorsement): Text | Content Canvas | Media Block,Collapsed Content | Text | Text,Dont's | |,Text
+[Co-Branding] Co-Communication (co-communication): Text | Content Canvas | Media Block | Text,Slider | Media Block | Media Block | Text,Image | Text | Text,Dont's | |,Text
+[Co-Branding] Endorsement (endorsement-1): Text | Content Canvas | Media Block | Text,Media Block | Text,Image | Text,Media Block | Text,Dont's | |,Text
+[Co-Branding] Co-Communication (co-communication-1): Text | Content Canvas | Media Block,Collapsed Content | Text,Collapsed Content | Text | Text,Dont's | |,Text
+[Brand in Space] Introduction (introduction): Text | Content Canvas | Text,Image | Text,Image | |,Text,Image,Text | Image,Text | Image,Text | Image,Text | Image,Text | Image,Text | |,Text,Image,Text | Content Canvas,Text | Content Canvas,Text | |,Text,Image,Text | Image,Text | Image,Text | Image | |,Text
+[Brand in Space] Form (form): Text | Content Canvas | Text,Image,Image | Text,Image,Image | Text,Image,Image,Image | Text,Dont's | |,Text,Image,Text,Colors | Text,Image | Text,Image | Text,Image,Image,Image | Text,Image,Text | Text,Image | Text,Image | File Download | Collapsed Content | Text,Dont's | Text,Collapsed Content | Text,Dont's | |,Text,Image,Text | Collapsed Content | |,Text
+[Brand in Space] Atmosphere (atmosphere): Text | Content Canvas | |,Text,Image,Image | Text,Image,Image,Image | Collapsed Content | |,Text,Image,Text | Text,Image | Text,Dont's | Text,Image,Text | Collapsed Content | Text,Image,Text | Text,Image,Text | Collapsed Content | |,Text,Image,Text | Text,Image,Image,Image | Text,Slider,Text | Text,Slider,Text | Text,Slider,Text | Text,Content Canvas,Text,
+[Brand in Space] Communication (communication): Text | Text,Image | Text,Image,Collapsed Content | Text,Dont's | |,Text,Image,Text,Collapsed Content | Text,Dont's,Collapsed Content | Text,Dont's | |,Text,Image,Text,Collapsed Content | |,Text
+[Brand in Space] Cases (cases): Text,Image,Text | Text,Slider,Collapsed Content | Text,Image,Text | Text,Slider,Collapsed Content | Text,Image,Text | Text,Slider,Collapsed Content | Text,Image,Text | Text,Slider,Collapsed Content | |,Text
+[Audi Motorsport] Motorsport (motorsport): Text,File Download,Text | |,Text
+[Audi Motorsport] Customer racing (customer-racing): File Download,Text | |,Text
+[Dealer Facility] Dealer Facility (dealer-facility): Text | |,Text
+[Updates] Updates (updates): null,Collapsed Content,Collapsed Content,Collapsed Content,Collapsed Content,Collapsed Content,Collapsed Content | null,Collapsed Content,Collapsed Content,Collapsed Content,Collapsed Content,Collapsed Content,Collapsed Content,Collapsed Content,Collapsed Content,Collapsed Content,Collapsed Content,Collapsed Content,Collapsed Content,Collapsed Content,Collapsed Content
+[FAQ] FAQ (faq): null,Collapsed Content | null,Collapsed Content | null,Collapsed Content | |,Text

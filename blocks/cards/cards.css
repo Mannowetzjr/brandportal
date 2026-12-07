@@ -1,0 +1,79 @@
+.cards .cards-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--gap-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards .cards-card {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border-radius: var(--radius-m);
+  overflow: hidden;
+  background-color: var(--nb-white);
+  box-shadow: var(--shadow-soft);
+}
+
+.cards .cards-card-image {
+  overflow: hidden;
+  background-color: var(--nb-linen);
+  line-height: 0;
+}
+
+.cards .cards-card-image img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.cards .cards-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: var(--gap-lg);
+}
+
+.cards .cards-card-body > :first-child {
+  margin-top: 0;
+}
+
+.cards .cards-card-body h3 {
+  margin: 0 0 8px;
+  font-size: var(--heading-font-size-s);
+}
+
+.cards .cards-card-body p {
+  margin: 0 0 12px;
+  font-size: var(--body-font-size-s);
+  line-height: 1.6;
+}
+
+.cards .cards-card-cta {
+  margin-top: auto !important;
+  padding-top: 8px;
+}
+
+.cards .cards-card-link::after {
+  content: ' \2192';
+}
+
+/* cards without images get a top accent */
+.cards li:not(:has(.cards-card-image)) {
+  border-top: 6px solid var(--nb-lime);
+}
+
+.section.green .cards .cards-card-body {
+  color: var(--text-color);
+}
+
+.section.green .cards .cards-card-body h3 {
+  color: var(--nb-deep-green);
+}
+
+.section.green .cards a:any-link {
+  color: var(--nb-leaf-green);
+}

@@ -1,0 +1,36 @@
+.callout {
+  padding: 24px 28px;
+  border-left: 6px solid var(--nb-lime);
+  border-radius: 0 var(--radius-m) var(--radius-m) 0;
+  background-color: rgb(181 215 168 / 30%);
+}
+
+.callout.example {
+  border-left-color: var(--nb-leaf-green);
+  background-color: var(--nb-linen);
+}
+
+.callout .callout-label {
+  margin: 0 0 6px;
+  color: var(--nb-leaf-green);
+  font-size: var(--body-font-size-xs);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.callout .callout-content > :first-child {
+  margin-top: 0;
+}
+
+.callout .callout-content > :last-child {
+  margin-bottom: 0;
+}
+
+.callout.example .callout-content {
+  font-size: var(--body-font-size-l);
+}
+
+.section.linen .callout.example {
+  background-color: var(--nb-white);
+}

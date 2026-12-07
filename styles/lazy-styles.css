@@ -1,0 +1,10 @@
+/* below-the-fold global styles */
+::selection {
+  background-color: var(--nb-lime);
+  color: var(--nb-deep-green);
+}
+
+:focus-visible {
+  outline: 3px solid var(--nb-leaf-green);
+  outline-offset: 2px;
+}
