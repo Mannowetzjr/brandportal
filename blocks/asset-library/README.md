@@ -6,13 +6,20 @@ AEM publish.
 
 ## Authoring
 
-One row per asset:
+One row per asset, or several assets in one cell:
 
 | Asset Library                                   |                   |                               |
 | ----------------------------------------------- | ----------------- | ----------------------------- |
 | link to the asset (inserted with AEM Assets)    | Title (optional)  | Description (optional)        |
+| link 1 ⏎ link 2 ⏎ link 3 (one per line)         |                   |                               |
 
-- **Title** falls back to the file name, the format pill comes from the file extension.
+- To add assets quickly in Experience Workspace: click into the first cell of a row (or of the
+  last row), press Enter for a new line, and insert the next file with the AEM Assets picker.
+  Every link (or inserted image) in the cell becomes its own tile.
+- **Title** and **Description** cells apply only when the cell holds a single asset; otherwise the
+  title comes from the file name (`Social_Post_Template.psd` → "Social Post Template").
+- Every tile gets a detail page at `<category page>?asset=<title-as-slug>`.
+- The format pill comes from the file extension.
 - Links to images on AEM publish (`/content/dam/…`) show AEM's thumbnail rendition
   (`cq5dam.thumbnail.319.319.png`) as preview, with the original as fallback. The Download button
   always points to the original file.

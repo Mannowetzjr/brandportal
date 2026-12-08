@@ -194,10 +194,18 @@ function buildMedia(asset, { large = false } = {}) {
     img.alt = large ? asset.title : '';
     if (!large) img.loading = 'lazy';
     img.decoding = 'async';
+    // try each candidate once: preview, original, then a format placeholder
+    const tried = new Set([src.href]);
     img.addEventListener('error', () => {
-      const fallback = [asset.fallbackPreview, asset.preview].find((u) => u && u.href !== img.src);
-      if (fallback) img.src = fallback.href;
-      else showPlaceholder(media, asset);
+      const next = [asset.fallbackPreview, asset.preview, asset.download]
+        .find((u) => u && !asset.isLink && IMAGE_EXT.includes(extension(u.pathname))
+          && !tried.has(u.href));
+      if (next) {
+        tried.add(next.href);
+        img.src = next.href;
+      } else {
+        showPlaceholder(media, asset);
+      }
     });
     img.src = src.href;
     media.append(img);
@@ -339,36 +347,51 @@ function prettyName(name) {
   return name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-/** Reads the asset rows authored in the block (link or image in the first cell). */
+/** One asset from a link (or an image inserted without a link). */
+function authoredItem(link, img, titleText, descText) {
+  const href = link?.href || img?.currentSrc || img?.src;
+  const url = new URL(href, window.location.href);
+  const linkText = link?.textContent.trim() || '';
+  const name = fileName(url.pathname);
+  const looksLikeUrl = !linkText || /^https?:\/\//.test(linkText) || linkText === name;
+  const title = titleText || (looksLikeUrl ? prettyName(name) : linkText);
+
+  let previewUrl = img ? (img.currentSrc || img.src) : null;
+  if (!previewUrl && url.pathname.startsWith('/content/dam/') && IMAGE_EXT.includes(extension(name))) {
+    previewUrl = `${url.origin}${url.pathname}/_jcr_content/renditions/cq5dam.thumbnail.319.319.png`;
+  }
+  return {
+    title,
+    description: descText,
+    fileName: name,
+    downloadUrl: href,
+    previewUrl,
+    fallbackPreview: IMAGE_EXT.includes(extension(name)) ? href : null,
+  };
+}
+
+/**
+ * Reads the assets authored in the block. Each row's first cell holds one or more assets
+ * inserted with the AEM Assets picker (links, or images if inserted as images).
+ * Title / description cells apply when the cell holds a single asset.
+ */
 function authoredItems(block) {
-  return [...block.children].map((row) => {
+  return [...block.children].flatMap((row) => {
     const [assetCell, titleCell, descCell] = row.children;
-    if (!assetCell) return null;
-    const link = assetCell.querySelector('a[href]');
-    const img = assetCell.querySelector('img');
-    if (!link && !img) return null;
-    if (!link && CONFIG_KEYS.includes(toClassName(assetCell.textContent))) return null;
+    if (!assetCell) return [];
+    const links = [...assetCell.querySelectorAll('a[href]')];
+    const looseImages = [...assetCell.querySelectorAll('img')].filter((img) => !img.closest('a'));
+    if (!links.length && !looseImages.length) return [];
+    if (!links.length && CONFIG_KEYS.includes(toClassName(assetCell.textContent))) return [];
 
-    const href = link?.href || img?.src;
-    const linkText = link?.textContent.trim() || '';
-    const name = fileName(new URL(href, window.location.href).pathname);
-    const looksLikeUrl = !linkText || /^https?:\/\//.test(linkText) || linkText === name;
-    const title = titleCell?.textContent.trim() || (looksLikeUrl ? prettyName(name) : linkText);
-
-    let previewUrl = img ? (img.currentSrc || img.src) : null;
-    const url = new URL(href, window.location.href);
-    if (!previewUrl && url.pathname.startsWith('/content/dam/') && IMAGE_EXT.includes(extension(name))) {
-      previewUrl = `${url.origin}${url.pathname}/_jcr_content/renditions/cq5dam.thumbnail.319.319.png`;
-    }
-    return {
-      title,
-      description: descCell?.textContent.trim() || '',
-      fileName: name,
-      downloadUrl: href,
-      previewUrl,
-      fallbackPreview: IMAGE_EXT.includes(extension(name)) ? href : null,
-    };
-  }).filter(Boolean);
+    const single = links.length + looseImages.length === 1;
+    const titleText = single ? titleCell?.textContent.trim() || '' : '';
+    const descText = single ? descCell?.textContent.trim() || '' : '';
+    return [
+      ...links.map((a) => authoredItem(a, a.querySelector('img'), titleText, descText)),
+      ...looseImages.map((img) => authoredItem(null, img, titleText, descText)),
+    ];
+  });
 }
 
 /** Loads assets from the live service / GraphQL endpoint. */
