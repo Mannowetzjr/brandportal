@@ -1,6 +1,7 @@
 import { getMetadata } from '../../scripts/aem.js';
 import { loadFragment } from '../fragment/fragment.js';
 import { getContentRoot, localizeLinks } from '../../scripts/scripts.js';
+import { initIms, signIn, signOut } from '../../scripts/ims.js';
 
 const isDesktop = window.matchMedia('(width >= 900px)');
 
@@ -85,6 +86,34 @@ function filterNav(nav, term) {
 }
 
 /**
+ * Adds the Adobe account sign-in / sign-out control (only when sign-in is configured).
+ * @param {Element} tools the nav tools section
+ */
+async function addAccount(tools) {
+  const ims = await initIms();
+  if (!ims) return;
+  const signedIn = !!ims.isSignedInUser?.();
+  const account = document.createElement('div');
+  account.className = 'nav-account';
+  if (signedIn) {
+    const who = document.createElement('p');
+    who.className = 'nav-account-name';
+    account.append(who);
+    ims.getProfile?.().then((profile) => {
+      const name = profile?.displayName || profile?.first_name || profile?.email;
+      if (name) who.textContent = `Signed in as ${name}`;
+    }).catch(() => {});
+  }
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'nav-account-button';
+  button.textContent = signedIn ? 'Sign out' : 'Sign in';
+  button.addEventListener('click', () => (signedIn ? signOut() : signIn()));
+  account.append(button);
+  tools.prepend(account);
+}
+
+/**
  * loads and decorates the header (portal sidebar)
  * @param {Element} block The header block element
  */
@@ -134,6 +163,7 @@ export default async function decorate(block) {
         a.rel = 'noopener';
       }
     });
+    addAccount(tools);
   }
 
   // mobile hamburger

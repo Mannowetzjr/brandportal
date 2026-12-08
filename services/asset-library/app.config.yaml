@@ -1,0 +1,25 @@
+# Adobe App Builder configuration for the brand portal asset-library action.
+# Values come from the App Builder project's environment (.env locally) — never commit secrets.
+application:
+  runtimeManifest:
+    packages:
+      brandportal:
+        license: Apache-2.0
+        actions:
+          asset-library:
+            function: index.js
+            web: 'yes'
+            runtime: nodejs:20
+            inputs:
+              DELIVERY_HOST: $DELIVERY_HOST
+              PORTAL_CLIENT_ID: $PORTAL_CLIENT_ID
+              TECH_CLIENT_ID: $TECH_CLIENT_ID
+              TECH_CLIENT_SECRET: $TECH_CLIENT_SECRET
+              TECH_SCOPES: $TECH_SCOPES
+              PUBLIC_TAG_ID: $PUBLIC_TAG_ID
+              CATEGORY_TAGS: $CATEGORY_TAGS
+              TAG_FIELD: $TAG_FIELD
+              ALLOWED_ORIGINS: $ALLOWED_ORIGINS
+            annotations:
+              require-adobe-auth: false
+              final: true

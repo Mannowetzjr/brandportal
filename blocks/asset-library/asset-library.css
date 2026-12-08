@@ -162,3 +162,38 @@
 .asset-library.asset-library-loading .asset-library-grid {
   display: none;
 }
+
+.asset-library .asset-library-notice:empty {
+  display: none;
+}
+
+.asset-library .asset-library-signin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-sm) var(--gap-lg);
+  padding: 16px 20px;
+  border-radius: var(--radius-m);
+  background-color: var(--nb-linen);
+}
+
+.asset-library .asset-library-signin p {
+  margin: 0;
+  color: var(--nb-deep-green);
+  font-weight: 500;
+}
+
+.asset-library .asset-library-signin .button {
+  margin: 0;
+}
+
+.asset-library .asset-library-pill-restricted {
+  background-color: var(--nb-deep-green);
+  color: var(--nb-cream);
+}
+
+.asset-library a.asset-library-download[aria-busy='true'] {
+  opacity: 0.7;
+  cursor: progress;
+}

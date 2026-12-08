@@ -319,3 +319,38 @@ body.nav-open {
     padding: 4px 24px 12px 16px !important;
   }
 }
+
+/* Adobe account sign-in (shown only when sign-in is configured) */
+header nav .nav-account {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+header nav .nav-account-name {
+  color: var(--nb-cream);
+  font-size: var(--body-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+header nav .nav-account-button {
+  padding: 6px 16px;
+  border: 1px solid var(--nb-sage);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--nb-sage);
+  font: inherit;
+  font-size: var(--body-font-size-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transition), color var(--transition);
+}
+
+header nav .nav-account-button:hover,
+header nav .nav-account-button:focus-visible {
+  background-color: var(--nb-lime);
+  border-color: var(--nb-lime);
+  color: var(--nb-deep-green);
+}
