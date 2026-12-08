@@ -11,15 +11,16 @@ application:
             web: 'yes'
             runtime: nodejs:20
             inputs:
-              DELIVERY_HOST: $DELIVERY_HOST
-              PORTAL_CLIENT_ID: $PORTAL_CLIENT_ID
+              AUTHOR_HOST: $AUTHOR_HOST
+              PUBLISH_HOST: $PUBLISH_HOST
+              ASSET_ROOT: $ASSET_ROOT
+              PUBLIC_TAG: $PUBLIC_TAG
+              CATEGORY_TAGS: $CATEGORY_TAGS
               TECH_CLIENT_ID: $TECH_CLIENT_ID
               TECH_CLIENT_SECRET: $TECH_CLIENT_SECRET
               TECH_SCOPES: $TECH_SCOPES
-              PUBLIC_TAG_ID: $PUBLIC_TAG_ID
-              CATEGORY_TAGS: $CATEGORY_TAGS
-              TAG_FIELD: $TAG_FIELD
               ALLOWED_ORIGINS: $ALLOWED_ORIGINS
+              PREVIEW_RENDITION: $PREVIEW_RENDITION
             annotations:
               require-adobe-auth: false
               final: true

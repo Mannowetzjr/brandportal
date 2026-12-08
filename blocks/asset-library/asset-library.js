@@ -2,8 +2,7 @@
  * Asset Library — lists downloadable brand assets loaded live from AEM Assets.
  *
  * Default source: the asset-library service (services/asset-library), which searches
- * AEM Assets (Dynamic Media with OpenAPI). Visitors who are not signed in get assets tagged
- * as public; signed-in visitors (Adobe accounts) get what AEM's access rules allow them.
+ * AEM Assets for published assets tagged with the page's category and the public tag.
  *
  * Authoring (key / value rows):
  *   Category | Logos      (sent to the service as ?category=Logos)
@@ -12,12 +11,11 @@
  *   Search   | true       (optional — show the search box, default true)
  *
  * Service response: { items: [{ id, title, description, format, size, width, height,
- *   previewUrl, downloadUrl, fileName, restricted }] }. GraphQL responses (first `items` list
+ *   previewUrl, downloadUrl, fileName }] }. GraphQL responses (first `items` list
  *   under `data`, with an `asset` reference holding _publishUrl/_dynamicUrl) are also understood.
  */
 import { readBlockConfig } from '../../scripts/aem.js';
 import portalConfig from '../../scripts/portal-config.js';
-import { initIms, getAccessToken, signIn } from '../../scripts/ims.js';
 
 const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'svg', 'tif', 'tiff'];
 
@@ -111,7 +109,6 @@ function toAsset(item, base) {
     title,
     description,
     darkPreview,
-    restricted: !!item.restricted,
     fileName: name,
     categories: list(item.category || item.categories),
     tags: list(item.tags || item.keywords),
@@ -130,22 +127,14 @@ function el(tag, className, content) {
   return node;
 }
 
-/** Fetches a protected delivery URL with the visitor's token. */
-async function fetchBlob(url, token) {
-  const resp = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-  return resp.blob();
-}
-
 function showPlaceholder(media, asset) {
   media.querySelector('img')?.remove();
   media.classList.add('asset-library-media-placeholder');
   media.textContent = asset.format || 'FILE';
 }
 
-function buildCard(asset, token) {
+function buildCard(asset) {
   const li = el('li', 'asset-library-card');
-  const secured = asset.restricted && token;
 
   const media = el('div', 'asset-library-media');
   if (asset.darkPreview) media.classList.add('asset-library-media-dark');
@@ -155,14 +144,8 @@ function buildCard(asset, token) {
     img.loading = 'lazy';
     img.decoding = 'async';
     img.addEventListener('error', () => showPlaceholder(media, asset));
+    img.src = asset.preview.href;
     media.append(img);
-    if (secured) {
-      fetchBlob(asset.preview.href, token)
-        .then((blob) => { img.src = URL.createObjectURL(blob); })
-        .catch(() => showPlaceholder(media, asset));
-    } else {
-      img.src = asset.preview.href;
-    }
   } else {
     showPlaceholder(media, asset);
   }
@@ -175,7 +158,6 @@ function buildCard(asset, token) {
   [asset.format, asset.dimensions, asset.size].filter(Boolean).forEach((m) => {
     meta.append(el('span', 'asset-library-pill', m));
   });
-  if (asset.restricted) meta.append(el('span', 'asset-library-pill asset-library-pill-restricted', 'Restricted'));
   if (meta.children.length) body.append(meta);
 
   if (asset.download) {
@@ -183,30 +165,7 @@ function buildCard(asset, token) {
     a.href = asset.download.href;
     a.setAttribute('download', asset.fileName || '');
     a.setAttribute('aria-label', `Download ${asset.title}`);
-    if (secured) {
-      // restricted files need the visitor's token, so download them through fetch
-      a.addEventListener('click', async (e) => {
-        e.preventDefault();
-        if (a.getAttribute('aria-busy') === 'true') return;
-        a.setAttribute('aria-busy', 'true');
-        a.textContent = 'Preparing…';
-        try {
-          const blob = await fetchBlob(asset.download.href, token);
-          const tmp = document.createElement('a');
-          tmp.href = URL.createObjectURL(blob);
-          tmp.download = asset.fileName || 'download';
-          document.body.append(tmp);
-          tmp.click();
-          tmp.remove();
-          setTimeout(() => URL.revokeObjectURL(tmp.href), 60000);
-          a.textContent = 'Download';
-        } catch (err) {
-          a.textContent = 'Download failed – try again';
-        } finally {
-          a.removeAttribute('aria-busy');
-        }
-      });
-    } else if (asset.download.origin !== window.location.origin) {
+    if (asset.download.origin !== window.location.origin) {
       a.target = '_blank';
       a.rel = 'noopener';
     }
@@ -231,29 +190,18 @@ export function buildQueryUrl(endpoint, category) {
   return url;
 }
 
-function signInPrompt(message) {
-  const box = el('div', 'asset-library-signin');
-  box.append(el('p', '', message));
-  const button = el('button', 'button secondary', 'Sign in');
-  button.type = 'button';
-  button.addEventListener('click', () => signIn());
-  box.append(button);
-  return box;
-}
-
 export default async function decorate(block) {
   const config = readBlockConfig(block);
   const endpoint = config.endpoint || portalConfig.assetService || '';
   const category = config.category || '';
   const showSearch = String(config.search ?? 'true').toLowerCase() !== 'false';
 
-  const notice = el('div', 'asset-library-notice');
   const toolbar = el('div', 'asset-library-toolbar');
   const status = el('p', 'asset-library-status');
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
   const grid = el('ul', 'asset-library-grid');
-  block.replaceChildren(notice, toolbar, status, grid);
+  block.replaceChildren(toolbar, status, grid);
 
   const queryUrl = buildQueryUrl(endpoint, category);
   if (!queryUrl) {
@@ -265,23 +213,9 @@ export default async function decorate(block) {
   block.classList.add('asset-library-loading');
   status.textContent = 'Loading assets…';
 
-  const ims = await initIms();
-  const token = await getAccessToken();
-  if (ims && !token) {
-    notice.append(signInPrompt('Sign in with your Adobe account to see all assets available to you.'));
-  }
-
   let assets = [];
   try {
-    const headers = { Accept: 'application/json' };
-    if (token && queryUrl.protocol === 'https:') headers.Authorization = `Bearer ${token}`;
-    const resp = await fetch(queryUrl.href, { headers });
-    if (resp.status === 401 && token) {
-      block.classList.remove('asset-library-loading');
-      status.textContent = '';
-      notice.replaceChildren(signInPrompt('Your session has expired. Please sign in again to see your assets.'));
-      return;
-    }
+    const resp = await fetch(queryUrl.href, { headers: { Accept: 'application/json' } });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const json = await resp.json();
     if (json.errors?.length && !json.data) throw new Error(json.errors[0].message);
@@ -306,7 +240,7 @@ export default async function decorate(block) {
     const q = term.trim().toLowerCase();
     const shown = assets.filter((a) => !q
       || [a.title, a.description, a.format, ...a.tags].join(' ').toLowerCase().includes(q));
-    grid.replaceChildren(...shown.map((a) => buildCard(a, token)));
+    grid.replaceChildren(...shown.map(buildCard));
     if (!assets.length) status.textContent = 'No assets are available in this category yet.';
     else if (!shown.length) status.textContent = `No assets match “${term.trim()}”.`;
     else status.textContent = `${shown.length} ${shown.length === 1 ? 'asset' : 'assets'}`;

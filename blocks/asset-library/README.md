@@ -1,20 +1,17 @@
 # Asset Library block
 
-Lists downloadable brand assets loaded live from **AEM Assets** (Dynamic Media with OpenAPI),
-with **tag-based access**: visitors who are not signed in see assets tagged as public; visitors
-who sign in with their **Adobe account** see everything AEM's access rules allow them.
-No Content Fragments are needed.
+Lists **public** brand assets loaded live from **AEM Assets**. No sign-in, no Content Fragments
+and no Dynamic Media needed: a small service searches AEM author for published assets that carry
+the page's category tag **and** the public tag, and the browser downloads the files from AEM publish.
 
 ```
-Browser (portal)                     asset-library service (App Builder)       AEM Assets delivery tier
----------------------------------    ---------------------------------------    ------------------------
-Asset Library block ── ?category= ─▶ no token: technical account,              POST /adobe/assets/search
-  (+ visitor IMS token if signed in)   filter on category tag + PUBLIC tag  ─▶
-                                     visitor token: search as the visitor,
-                                       AEM applies its access rules        ─▶
-             ◀── { items: [...] } ──
-Public files:     <img>/<a href> ───────────────────────────────────────────▶ /adobe/assets/{id}/…
-Restricted files: fetch + Bearer visitor token ─────────────────────────────▶ /adobe/assets/{id}/original/as/{name}
+Browser (portal)                    asset-library service (App Builder)        AEM Assets
+------------------------------      ---------------------------------------    --------------------------------
+Asset Library block ─ ?category= ─▶ technical account, QueryBuilder:          author: /bin/querybuilder.json
+                                    path + category tag + public tag
+                                    + published (Activate)               ─▶
+            ◀── { items: [...] } ──
+Previews / downloads ─────────────────────────────────────────────────────▶ publish: /content/dam/…
 ```
 
 ## Authoring
@@ -29,47 +26,39 @@ While no service URL is set the block shows "This asset library is being connect
 
 ## Setup checklist
 
-### AEM Assets (Cloud Manager / Assets admin)
-1. Enable **Dynamic Media with OpenAPI capabilities** for the environment (licence required).
-2. Create the tags, e.g. under `brandportal:`
-   - `access/public` — assets anyone may download
-   - `access/<audience>` (e.g. `access/retail-partners`) — used by your access rules
-   - `category/logos`, `category/imagery`, `category/templates`, `category/fonts-icons`
-3. Configure your tag-based access rules so restricted assets are only delivered to the right
-   Adobe users / groups (Admin Console groups).
-4. Tag the assets (one category tag + access tags) and **approve** them for delivery.
-5. Note each tag's **tag ID** (UUID) — the search filters on `assetMetadata.xcm:keywords.tagId`.
-6. Allow the portal origins for delivery-tier CORS, so the browser can fetch restricted files with
-   the visitor's token: `https://main--brandportal--mannowetzjr.aem.page`,
-   `https://main--brandportal--mannowetzjr.aem.live` and the production domain.
+### AEM Assets
+1. Create the tags, e.g. `brandportal:access/public` and
+   `brandportal:category/logos`, `…/imagery`, `…/templates`, `…/fonts-icons`.
+2. Put the portal's assets under one DAM folder (e.g. `/content/dam/brandportal`), add one category
+   tag and the public tag to each asset, and **publish** the assets.
+   Only assets with both tags that are published are listed; untagging or unpublishing removes them.
+3. Fill in title (`dc:title`) and description (`dc:description`) — they appear on the cards.
+4. Check that anonymous visitors can read the folder on publish (no closed user group) and that the
+   Dispatcher allows `/content/dam/…` and its renditions.
 
-### Adobe Developer Console (one project)
-1. Add the **AEM Assets / Dynamic Media with OpenAPI** API.
-2. Credential **OAuth Single-Page App** for portal visitors — redirect URIs: the portal origins.
-   Put its client ID in `scripts/portal-config.js` → `imsClientId` (public value) and as
-   `PORTAL_CLIENT_ID` in the service. Add its scopes to `imsScope`.
-3. Credential **OAuth Server-to-Server** for the service (public listing) →
-   `TECH_CLIENT_ID`, `TECH_CLIENT_SECRET`, `TECH_SCOPES` (keep secret — service only).
-4. Add the visitors (or their groups) to the AEM product profile that the access rules use.
+### Adobe Developer Console
+1. Create a project with an **OAuth Server-to-Server** credential that can call your AEM author
+   (`TECH_CLIENT_ID`, `TECH_CLIENT_SECRET`, `TECH_SCOPES` — keep secret, service only).
+2. In AEM, give the technical account's user **read** access to the DAM folder — nothing more.
 
 ### Service (`services/asset-library/`, Adobe App Builder)
 Deploy `index.js` as a web action using `app.config.yaml`, with these environment values:
 
-| Variable           | Example                                                         |
-| ------------------ | --------------------------------------------------------------- |
-| `DELIVERY_HOST`    | `https://delivery-p12345-e67890.adobeaemcloud.com`              |
-| `PORTAL_CLIENT_ID` | client ID of the Single-Page App credential                     |
+| Variable            | Example                                                        |
+| ------------------- | -------------------------------------------------------------- |
+| `AUTHOR_HOST`       | `https://author-p12345-e67890.adobeaemcloud.com`               |
+| `PUBLISH_HOST`      | `https://publish-p12345-e67890.adobeaemcloud.com` or your CDN domain |
+| `ASSET_ROOT`        | `/content/dam/brandportal`                                     |
+| `PUBLIC_TAG`        | `brandportal:access/public`                                    |
+| `CATEGORY_TAGS`     | `{"Logos":"brandportal:category/logos","Imagery":"brandportal:category/imagery","Templates":"brandportal:category/templates","Fonts & Icons":"brandportal:category/fonts-icons"}` |
 | `TECH_CLIENT_ID` / `TECH_CLIENT_SECRET` / `TECH_SCOPES` | Server-to-Server credential |
-| `PUBLIC_TAG_ID`    | tag ID of `access/public`                                       |
-| `CATEGORY_TAGS`    | `{"Logos":"<id>","Imagery":"<id>","Templates":"<id>","Fonts & Icons":"<id>"}` |
-| `ALLOWED_ORIGINS`  | the portal origins, comma separated                             |
-| `TAG_FIELD`        | optional, default `assetMetadata.xcm:keywords.tagId`            |
+| `ALLOWED_ORIGINS`   | `https://main--brandportal--mannowetzjr.aem.page,https://main--brandportal--mannowetzjr.aem.live` + production domain |
+| `PREVIEW_RENDITION` | optional, default `cq5dam.thumbnail.319.319.png`               |
 
 Then set the action URL in `scripts/portal-config.js` → `assetService`.
 
 ## Notes
-- Public results are cached for 5 minutes; signed-in results are never cached.
-- Restricted previews and downloads are fetched with the visitor's token, so copied links don't
-  work for anyone else.
-- To verify in your environment: that the visitor's Single-Page App token is accepted by the
-  search API with that client ID as `X-Api-Key`, and the exact tag field your access rules use.
+- Results are cached for 5 minutes, so new or removed assets show up within a few minutes.
+- The service only returns published assets with the public tag from `ASSET_ROOT`; the technical
+  account should have read access to that folder only.
+- Up to 200 assets per category are listed.
