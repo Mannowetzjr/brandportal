@@ -136,29 +136,91 @@ function showPlaceholder(media, asset) {
   media.textContent = asset.format || (asset.isLink ? 'LINK' : 'FILE');
 }
 
-function buildCard(asset) {
-  const li = el('li', 'asset-library-card');
+/**
+ * Saves a file under its own name. Browsers ignore the download attribute for files on
+ * other domains, so the file is fetched (needs CORS on the file host) and saved as a blob;
+ * if that is not allowed, the file opens in a new tab instead.
+ */
+async function saveFile(asset, button) {
+  if (button.getAttribute('aria-busy') === 'true') return;
+  const label = button.textContent;
+  button.setAttribute('aria-busy', 'true');
+  button.textContent = 'Preparing…';
+  try {
+    const resp = await fetch(asset.download.href, { mode: 'cors' });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const blobUrl = URL.createObjectURL(await resp.blob());
+    const tmp = document.createElement('a');
+    tmp.href = blobUrl;
+    tmp.download = asset.fileName || 'download';
+    document.body.append(tmp);
+    tmp.click();
+    tmp.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  } catch (e) {
+    window.open(asset.download.href, '_blank', 'noopener');
+  } finally {
+    button.textContent = label;
+    button.removeAttribute('aria-busy');
+  }
+}
 
-  const media = el('div', 'asset-library-media');
+function buildDownload(asset, className = 'button asset-library-download') {
+  const label = asset.isLink ? 'Open' : 'Download';
+  const a = el('a', className, label);
+  a.href = asset.download.href;
+  a.setAttribute('aria-label', `${label} ${asset.title}`);
+  if (asset.isLink) {
+    a.target = '_blank';
+    a.rel = 'noopener';
+  } else {
+    a.setAttribute('download', asset.fileName || '');
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      saveFile(asset, a);
+    });
+  }
+  return a;
+}
+
+function buildMedia(asset, { large = false } = {}) {
+  const media = el('div', large ? 'asset-library-media asset-detail-media' : 'asset-library-media');
   if (asset.darkPreview) media.classList.add('asset-library-media-dark');
-  if (asset.preview) {
+  // the detail view shows the original image; tiles use the (smaller) preview
+  const original = !asset.isLink && IMAGE_EXT.includes(extension(asset.fileName)) ? asset.download : null;
+  const src = large ? (original || asset.preview) : asset.preview;
+  if (src) {
     const img = document.createElement('img');
-    img.alt = '';
-    img.loading = 'lazy';
+    img.alt = large ? asset.title : '';
+    if (!large) img.loading = 'lazy';
     img.decoding = 'async';
     img.addEventListener('error', () => {
-      const fallback = asset.fallbackPreview?.href;
-      if (fallback && img.src !== fallback) img.src = fallback;
+      const fallback = [asset.fallbackPreview, asset.preview].find((u) => u && u.href !== img.src);
+      if (fallback) img.src = fallback.href;
       else showPlaceholder(media, asset);
     });
-    img.src = asset.preview.href;
+    img.src = src.href;
     media.append(img);
   } else {
     showPlaceholder(media, asset);
   }
+  return media;
+}
+
+function detailUrl(asset) {
+  return `${window.location.pathname}?asset=${encodeURIComponent(asset.slug)}`;
+}
+
+function buildCard(asset) {
+  const li = el('li', 'asset-library-card');
+  const media = buildMedia(asset);
 
   const body = el('div', 'asset-library-body');
-  body.append(el('h3', 'asset-library-title', asset.title));
+  const title = el('h3', 'asset-library-title');
+  const link = el('a', 'asset-library-card-link', asset.title);
+  link.href = detailUrl(asset);
+  title.append(link);
+  body.append(title);
   if (asset.description) body.append(el('p', 'asset-library-desc', asset.description));
 
   const meta = el('p', 'asset-library-meta');
@@ -166,22 +228,94 @@ function buildCard(asset) {
     meta.append(el('span', 'asset-library-pill', m));
   });
   if (meta.children.length) body.append(meta);
-
-  if (asset.download) {
-    const label = asset.isLink ? 'Open' : 'Download';
-    const a = el('a', 'button asset-library-download', label);
-    a.href = asset.download.href;
-    if (!asset.isLink) a.setAttribute('download', asset.fileName || '');
-    a.setAttribute('aria-label', `${label} ${asset.title}`);
-    if (asset.download.origin !== window.location.origin) {
-      a.target = '_blank';
-      a.rel = 'noopener';
-    }
-    body.append(a);
-  }
+  if (asset.download) body.append(buildDownload(asset));
 
   li.append(media, body);
   return li;
+}
+
+/** Fills in file size (HEAD request, needs CORS) and pixel size (from the loaded image). */
+function fillDetails(asset, media, rows) {
+  const img = media.querySelector('img');
+  const showDimensions = () => {
+    if (!rows.dimensions.dd.textContent && img?.naturalWidth && img.src === asset.download?.href) {
+      rows.dimensions.dd.textContent = `${img.naturalWidth} × ${img.naturalHeight} px`;
+      rows.dimensions.row.hidden = false;
+    }
+  };
+  if (img) {
+    if (img.complete) showDimensions();
+    else img.addEventListener('load', showDimensions);
+  }
+  if (!rows.size.dd.textContent && asset.download && !asset.isLink) {
+    fetch(asset.download.href, { method: 'HEAD', mode: 'cors' })
+      .then((resp) => {
+        const size = formatSize(resp.headers.get('content-length'));
+        if (resp.ok && size) {
+          rows.size.dd.textContent = size;
+          rows.size.row.hidden = false;
+        }
+      })
+      .catch(() => {});
+  }
+}
+
+function buildDetail(asset, assets, category) {
+  const view = el('div', 'asset-detail');
+
+  const crumbs = el('nav', 'asset-detail-breadcrumb');
+  crumbs.setAttribute('aria-label', 'Breadcrumb');
+  const back = el('a', '', category || 'All assets');
+  back.href = window.location.pathname;
+  crumbs.append(el('span', '', 'Asset Library'), back, el('span', '', asset.title));
+  crumbs.lastChild.setAttribute('aria-current', 'page');
+
+  const media = buildMedia(asset, { large: true });
+
+  const info = el('div', 'asset-detail-info');
+  if (category) info.append(el('p', 'asset-detail-eyebrow', category));
+  info.append(el('h1', 'asset-detail-title', asset.title));
+  if (asset.description) info.append(el('p', 'asset-detail-desc', asset.description));
+
+  const dl = el('dl', 'asset-detail-specs');
+  const rows = {};
+  [['format', 'Format', asset.format || (asset.isLink ? 'Web link' : '')],
+    ['dimensions', 'Dimensions', asset.dimensions],
+    ['size', 'File size', asset.size],
+    ['file', 'File name', asset.isLink ? '' : asset.fileName],
+  ].forEach(([key, label, value]) => {
+    const row = el('div', 'asset-detail-spec');
+    const dd = el('dd', '', value);
+    row.append(el('dt', '', label), dd);
+    row.hidden = !value;
+    rows[key] = { row, dd };
+    dl.append(row);
+  });
+  info.append(dl);
+
+  const actions = el('div', 'asset-detail-actions');
+  if (asset.download) actions.append(buildDownload(asset, 'button asset-detail-download'));
+  const backButton = el('a', 'button secondary', `Back to ${category || 'all assets'}`);
+  backButton.href = window.location.pathname;
+  actions.append(backButton);
+  info.append(actions);
+
+  const main = el('div', 'asset-detail-main');
+  main.append(media, info);
+  view.append(crumbs, main);
+
+  const others = assets.filter((a) => a !== asset).slice(0, 4);
+  if (others.length) {
+    const more = el('section', 'asset-detail-more');
+    more.append(el('h2', '', `More in ${category || 'the Asset Library'}`));
+    const grid = el('ul', 'asset-library-grid');
+    grid.append(...others.map(buildCard));
+    more.append(grid);
+    view.append(more);
+  }
+
+  fillDetails(asset, media, rows);
+  return view;
 }
 
 /** Builds the request URL: GraphQL persisted query (;category=…) or service (?category=…). */
@@ -284,6 +418,38 @@ export default async function decorate(block) {
   const wanted = category.toLowerCase();
   if (wanted) {
     assets = assets.filter((a) => !a.categories.length || a.categories.includes(wanted));
+  }
+
+  // stable, unique slugs for the detail-page URLs (?asset=<slug>)
+  const used = new Set();
+  assets.forEach((a) => {
+    const base = toClassName(a.title) || toClassName(prettyName(a.fileName)) || 'asset';
+    let slug = base;
+    for (let i = 2; used.has(slug); i += 1) slug = `${base}-${i}`;
+    used.add(slug);
+    a.slug = slug;
+  });
+
+  // detail view: ?asset=<slug>
+  const requested = new URLSearchParams(window.location.search).get('asset');
+  if (requested) {
+    const pageTitle = document.querySelector('main h1')?.textContent.trim() || '';
+    const asset = assets.find((a) => a.slug === requested);
+    if (asset) {
+      document.body.classList.add('asset-library-detail');
+      block.closest('.section')?.classList.add('asset-library-detail-section');
+      toolbar.remove();
+      status.remove();
+      grid.replaceWith(buildDetail(asset, assets, pageTitle));
+      document.title = `${asset.title} – ${pageTitle} | Nature’s Bounty Brand Portal`;
+      window.scrollTo(0, 0);
+      return;
+    }
+    const missing = el('p', 'asset-library-missing', 'This asset is no longer available. ');
+    const back = el('a', '', `See all ${pageTitle || 'assets'}`);
+    back.href = window.location.pathname;
+    missing.append(back);
+    block.prepend(missing);
   }
 
   const render = (term = '') => {
