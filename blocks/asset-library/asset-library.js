@@ -1,20 +1,21 @@
 /**
- * Asset Library — lists downloadable brand assets loaded live from AEM Assets.
+ * Asset Library — grid of downloadable brand assets hosted on AEM Assets.
  *
- * Default source: the asset-library service (services/asset-library), which searches
- * AEM Assets for published assets tagged with the page's category and the public tag.
+ * Authored mode (default): one row per asset, picked in Document Authoring with the
+ * AEM Assets selector:
+ *   | <link or image of the asset> | Title (optional) | Description (optional) |
+ * Links to AEM publish images (/content/dam/…) get AEM's thumbnail rendition as preview;
+ * the Download button always points to the original file.
  *
- * Authoring (key / value rows):
- *   Category | Logos      (sent to the service as ?category=Logos)
- *   Endpoint | <url>      (optional — overrides assetService in scripts/portal-config.js;
- *                          an AEM GraphQL persisted query URL also works)
- *   Search   | true       (optional — show the search box, default true)
+ * Live mode (optional): when a block has no asset rows, it loads assets from a service
+ *   Category | Logos      (sent as ?category=Logos)
+ *   Endpoint | <url>      (or assetService in scripts/portal-config.js; an AEM GraphQL
+ *                          persisted query URL also works — see services/asset-library)
  *
- * Service response: { items: [{ id, title, description, format, size, width, height,
- *   previewUrl, downloadUrl, fileName }] }. GraphQL responses (first `items` list
- *   under `data`, with an `asset` reference holding _publishUrl/_dynamicUrl) are also understood.
+ * Both modes:
+ *   Search   | false      (optional — hide the search box)
  */
-import { readBlockConfig } from '../../scripts/aem.js';
+import { readBlockConfig, toClassName } from '../../scripts/aem.js';
 import portalConfig from '../../scripts/portal-config.js';
 
 const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'svg', 'tif', 'tiff'];
@@ -101,7 +102,7 @@ function toAsset(item, base) {
   const description = text(item.description);
   const bg = text(item.previewBackground).toLowerCase();
   const darkPreview = bg ? bg === 'dark'
-    : /\b(reversed|cream|white|inverse|for dark backgrounds?)\b/i.test(`${title} ${description}`);
+    : /\b(reversed|cream|white|inverse)\b/i.test(title) || /\b(reversed|for dark backgrounds?)\b/i.test(description);
   const width = item.width || ref.width;
   const height = item.height || ref.height;
 
@@ -113,7 +114,9 @@ function toAsset(item, base) {
     categories: list(item.category || item.categories),
     tags: list(item.tags || item.keywords),
     download,
+    isLink: !ext && !mime,
     preview,
+    fallbackPreview: safeUrl(item.fallbackPreview, base),
     format: format ? format.toUpperCase() : '',
     size: formatSize(ref.size || ref.fileSize || item.size),
     dimensions: width && height ? `${width} × ${height}` : '',
@@ -130,7 +133,7 @@ function el(tag, className, content) {
 function showPlaceholder(media, asset) {
   media.querySelector('img')?.remove();
   media.classList.add('asset-library-media-placeholder');
-  media.textContent = asset.format || 'FILE';
+  media.textContent = asset.format || (asset.isLink ? 'LINK' : 'FILE');
 }
 
 function buildCard(asset) {
@@ -143,7 +146,11 @@ function buildCard(asset) {
     img.alt = '';
     img.loading = 'lazy';
     img.decoding = 'async';
-    img.addEventListener('error', () => showPlaceholder(media, asset));
+    img.addEventListener('error', () => {
+      const fallback = asset.fallbackPreview?.href;
+      if (fallback && img.src !== fallback) img.src = fallback;
+      else showPlaceholder(media, asset);
+    });
     img.src = asset.preview.href;
     media.append(img);
   } else {
@@ -161,10 +168,11 @@ function buildCard(asset) {
   if (meta.children.length) body.append(meta);
 
   if (asset.download) {
-    const a = el('a', 'button asset-library-download', 'Download');
+    const label = asset.isLink ? 'Open' : 'Download';
+    const a = el('a', 'button asset-library-download', label);
     a.href = asset.download.href;
-    a.setAttribute('download', asset.fileName || '');
-    a.setAttribute('aria-label', `Download ${asset.title}`);
+    if (!asset.isLink) a.setAttribute('download', asset.fileName || '');
+    a.setAttribute('aria-label', `${label} ${asset.title}`);
     if (asset.download.origin !== window.location.origin) {
       a.target = '_blank';
       a.rel = 'noopener';
@@ -190,10 +198,59 @@ export function buildQueryUrl(endpoint, category) {
   return url;
 }
 
+const CONFIG_KEYS = ['endpoint', 'category', 'search'];
+
+/** Turns "NB-logo_dark-green.svg" into "NB logo dark green". */
+function prettyName(name) {
+  return name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** Reads the asset rows authored in the block (link or image in the first cell). */
+function authoredItems(block) {
+  return [...block.children].map((row) => {
+    const [assetCell, titleCell, descCell] = row.children;
+    if (!assetCell) return null;
+    const link = assetCell.querySelector('a[href]');
+    const img = assetCell.querySelector('img');
+    if (!link && !img) return null;
+    if (!link && CONFIG_KEYS.includes(toClassName(assetCell.textContent))) return null;
+
+    const href = link?.href || img?.src;
+    const linkText = link?.textContent.trim() || '';
+    const name = fileName(new URL(href, window.location.href).pathname);
+    const looksLikeUrl = !linkText || /^https?:\/\//.test(linkText) || linkText === name;
+    const title = titleCell?.textContent.trim() || (looksLikeUrl ? prettyName(name) : linkText);
+
+    let previewUrl = img ? (img.currentSrc || img.src) : null;
+    const url = new URL(href, window.location.href);
+    if (!previewUrl && url.pathname.startsWith('/content/dam/') && IMAGE_EXT.includes(extension(name))) {
+      previewUrl = `${url.origin}${url.pathname}/_jcr_content/renditions/cq5dam.thumbnail.319.319.png`;
+    }
+    return {
+      title,
+      description: descCell?.textContent.trim() || '',
+      fileName: name,
+      downloadUrl: href,
+      previewUrl,
+      fallbackPreview: IMAGE_EXT.includes(extension(name)) ? href : null,
+    };
+  }).filter(Boolean);
+}
+
+/** Loads assets from the live service / GraphQL endpoint. */
+async function loadAssets(queryUrl) {
+  const resp = await fetch(queryUrl.href, { headers: { Accept: 'application/json' } });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const json = await resp.json();
+  if (json.errors?.length && !json.data) throw new Error(json.errors[0].message);
+  return (findItems(json.data || json) || []).map((item) => toAsset(item, queryUrl.origin));
+}
+
 export default async function decorate(block) {
   const config = readBlockConfig(block);
+  const authored = authoredItems(block);
   const endpoint = config.endpoint || portalConfig.assetService || '';
-  const category = config.category || '';
+  const category = authored.length ? '' : (config.category || '');
   const showSearch = String(config.search ?? 'true').toLowerCase() !== 'false';
 
   const toolbar = el('div', 'asset-library-toolbar');
@@ -203,32 +260,25 @@ export default async function decorate(block) {
   const grid = el('ul', 'asset-library-grid');
   block.replaceChildren(toolbar, status, grid);
 
-  const queryUrl = buildQueryUrl(endpoint, category);
-  if (!queryUrl) {
-    block.classList.add('asset-library-unconfigured');
-    status.textContent = 'This asset library is being connected to AEM Assets. Please check back soon.';
-    return;
-  }
-
-  block.classList.add('asset-library-loading');
-  status.textContent = 'Loading assets…';
-
   let assets = [];
-  try {
-    const resp = await fetch(queryUrl.href, { headers: { Accept: 'application/json' } });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const json = await resp.json();
-    if (json.errors?.length && !json.data) throw new Error(json.errors[0].message);
-    assets = (findItems(json.data || json) || []).map((item) => toAsset(item, queryUrl.origin));
-  } catch (e) {
+  const queryUrl = authored.length ? null : buildQueryUrl(endpoint, category);
+  if (authored.length || !queryUrl) {
+    assets = authored.map((item) => toAsset(item, window.location.href));
+  } else {
+    block.classList.add('asset-library-loading');
+    status.textContent = 'Loading assets…';
+    try {
+      assets = await loadAssets(queryUrl);
+    } catch (e) {
+      block.classList.remove('asset-library-loading');
+      block.classList.add('asset-library-error');
+      status.textContent = 'The assets could not be loaded right now. Please try again later.';
+      // eslint-disable-next-line no-console
+      console.error('asset-library: failed to load assets', e);
+      return;
+    }
     block.classList.remove('asset-library-loading');
-    block.classList.add('asset-library-error');
-    status.textContent = 'The assets could not be loaded right now. Please try again later.';
-    // eslint-disable-next-line no-console
-    console.error('asset-library: failed to load assets', e);
-    return;
   }
-  block.classList.remove('asset-library-loading');
 
   // filter on the client too, in case the source returns every category
   const wanted = category.toLowerCase();
