@@ -1,11 +1,13 @@
 /**
- * Asset Library — grid of downloadable brand assets hosted on AEM Assets.
+ * Asset Library — grid of downloadable brand assets (from AEM Assets) with detail pages.
  *
- * Authored mode (default): one row per asset, picked in Document Authoring with the
- * AEM Assets selector:
- *   | <link or image of the asset> | Title (optional) | Description (optional) |
- * Links to AEM publish images (/content/dam/…) get AEM's thumbnail rendition as preview;
- * the Download button always points to the original file.
+ * Assets come from
+ *   1. block rows: | image(s) or link(s) | Title (optional) | Description (optional) |
+ *   2. images placed anywhere else in the block's section — e.g. dragged from the asset picker
+ *      onto the page in Experience Workspace layout view. Their alt text is the title.
+ * Authored images and title/description cells are MOVED into the tiles (never copied), so in
+ * layout view authors can replace images by drag and drop and edit text in place.
+ * Links to AEM publish images (/content/dam/…) get AEM's thumbnail rendition as preview.
  *
  * Live mode (optional): when a block has no asset rows, it loads assets from a service
  *   Category | Logos      (sent as ?category=Logos)
@@ -19,6 +21,9 @@ import { readBlockConfig, toClassName } from '../../scripts/aem.js';
 import portalConfig from '../../scripts/portal-config.js';
 
 const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'svg', 'tif', 'tiff'];
+
+/** True inside Experience Workspace layout view (or Universal Editor). */
+const IN_EDITOR = /\.(preview|ue)\.da\.live$/.test(window.location.hostname);
 
 function safeUrl(value, base) {
   if (!value || typeof value !== 'string') return null;
@@ -107,6 +112,8 @@ function toAsset(item, base) {
   const height = item.height || ref.height;
 
   return {
+    parts: item.parts || null,
+    largePreview: safeUrl(item.largePreview, base),
     title,
     description,
     darkPreview,
@@ -186,9 +193,14 @@ function buildDownload(asset, className = 'button asset-library-download') {
 function buildMedia(asset, { large = false } = {}) {
   const media = el('div', large ? 'asset-library-media asset-detail-media' : 'asset-library-media');
   if (asset.darkPreview) media.classList.add('asset-library-media-dark');
+  // tiles keep the authored <picture> (moved, so layout view can still replace it)
+  if (!large && asset.parts?.picture) {
+    media.append(asset.parts.picture);
+    return media;
+  }
   // the detail view shows the original image; tiles use the (smaller) preview
   const original = !asset.isLink && IMAGE_EXT.includes(extension(asset.fileName)) ? asset.download : null;
-  const src = large ? (original || asset.preview) : asset.preview;
+  const src = large ? (asset.largePreview || original || asset.preview) : asset.preview;
   if (src) {
     const img = document.createElement('img');
     img.alt = large ? asset.title : '';
@@ -224,12 +236,27 @@ function buildCard(asset) {
   const media = buildMedia(asset);
 
   const body = el('div', 'asset-library-body');
-  const title = el('h3', 'asset-library-title');
-  const link = el('a', 'asset-library-card-link', asset.title);
-  link.href = detailUrl(asset);
-  title.append(link);
+  // authored cells are moved into wrappers (never decorated themselves) so they stay editable
+  const title = el('div', 'asset-library-title');
+  title.setAttribute('role', 'heading');
+  title.setAttribute('aria-level', '3');
+  if (asset.parts?.title) title.append(asset.parts.title);
+  else title.textContent = asset.title;
   body.append(title);
-  if (asset.description) body.append(el('p', 'asset-library-desc', asset.description));
+  if (asset.parts?.description) {
+    const desc = el('div', 'asset-library-desc');
+    desc.append(asset.parts.description);
+    body.append(desc);
+  } else if (asset.description) {
+    body.append(el('p', 'asset-library-desc', asset.description));
+  }
+  if (!IN_EDITOR) {
+    // whole-tile link to the detail page (not in the editor, where clicks select content)
+    const link = el('a', 'asset-library-card-link');
+    link.href = detailUrl(asset);
+    link.setAttribute('aria-label', `${asset.title} – details`);
+    li.append(link);
+  }
 
   const meta = el('p', 'asset-library-meta');
   [asset.format, asset.dimensions, asset.size].filter(Boolean).forEach((m) => {
@@ -347,51 +374,113 @@ function prettyName(name) {
   return name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-/** One asset from a link (or an image inserted without a link). */
-function authoredItem(link, img, titleText, descText) {
-  const href = link?.href || img?.currentSrc || img?.src;
+/** One asset from a link to a file (optionally with an image inside it). */
+function linkItem(link, img, parts) {
+  const href = link.href;
   const url = new URL(href, window.location.href);
-  const linkText = link?.textContent.trim() || '';
+  const linkText = link.textContent.trim();
   const name = fileName(url.pathname);
   const looksLikeUrl = !linkText || /^https?:\/\//.test(linkText) || linkText === name;
-  const title = titleText || (looksLikeUrl ? prettyName(name) : linkText);
+  const titleText = parts.title?.textContent.trim() || '';
 
   let previewUrl = img ? (img.currentSrc || img.src) : null;
   if (!previewUrl && url.pathname.startsWith('/content/dam/') && IMAGE_EXT.includes(extension(name))) {
     previewUrl = `${url.origin}${url.pathname}/_jcr_content/renditions/cq5dam.thumbnail.319.319.png`;
   }
   return {
-    title,
-    description: descText,
+    title: titleText || (looksLikeUrl ? prettyName(name) : linkText),
+    description: parts.description?.textContent.trim() || '',
     fileName: name,
     downloadUrl: href,
     previewUrl,
     fallbackPreview: IMAGE_EXT.includes(extension(name)) ? href : null,
+    parts,
   };
 }
 
 /**
- * Reads the assets authored in the block. Each row's first cell holds one or more assets
- * inserted with the AEM Assets picker (links, or images if inserted as images).
- * Title / description cells apply when the cell holds a single asset.
+ * One asset from an image on the page. Published images are served from the site's media
+ * store (./media_<hash>.<ext>): the URL without parameters is the stored original; AVIF/WebP
+ * copies are offered as PNG.
+ */
+function pictureItem(picture, parts) {
+  const img = picture.querySelector('img');
+  const url = new URL(img.getAttribute('src') || img.src, window.location.href);
+  const titleText = parts.title?.textContent.trim() || img.alt.trim();
+  const media = /\/media_[0-9a-f]+\.[a-z0-9]+$/i.test(url.pathname);
+  let ext = extension(url.pathname).replace('jpeg', 'jpg');
+
+  let downloadUrl = url.href;
+  let detailUrl = url.href;
+  let name = fileName(url.pathname);
+  if (media) {
+    const base = `${url.origin}${url.pathname}`;
+    downloadUrl = base;
+    if (['avif', 'webp'].includes(ext)) {
+      downloadUrl = `${base}?format=png`;
+      ext = 'png';
+    }
+    detailUrl = `${base}?width=1600&format=webply&optimize=medium`;
+    name = `${toClassName(titleText) || 'asset'}.${ext}`;
+  }
+  const width = Number(img.getAttribute('width'));
+  const height = Number(img.getAttribute('height'));
+  return {
+    title: titleText || prettyName(name) || 'Image',
+    description: parts.description?.textContent.trim() || '',
+    fileName: name,
+    format: ext,
+    downloadUrl,
+    largePreview: detailUrl,
+    width: media && width ? width : null,
+    height: media && height ? height : null,
+    parts: { ...parts, picture },
+  };
+}
+
+/** Wraps a bare <img> in a <picture> so it can be moved as one element. */
+function asPicture(img) {
+  if (img.parentElement?.tagName === 'PICTURE') return img.parentElement;
+  const picture = document.createElement('picture');
+  img.replaceWith(picture);
+  picture.append(img);
+  return picture;
+}
+
+/**
+ * Reads the assets authored in the block rows. A row's first cell holds one or more images
+ * or links; its Title / Description cells belong to the asset when the row holds just one.
  */
 function authoredItems(block) {
   return [...block.children].flatMap((row) => {
     const [assetCell, titleCell, descCell] = row.children;
     if (!assetCell) return [];
     const links = [...assetCell.querySelectorAll('a[href]')];
-    const looseImages = [...assetCell.querySelectorAll('img')].filter((img) => !img.closest('a'));
-    if (!links.length && !looseImages.length) return [];
-    if (!links.length && CONFIG_KEYS.includes(toClassName(assetCell.textContent))) return [];
+    const pictures = [...assetCell.querySelectorAll('img')]
+      .filter((img) => !img.closest('a'))
+      .map(asPicture);
+    if (!links.length && !pictures.length) return [];
 
-    const single = links.length + looseImages.length === 1;
-    const titleText = single ? titleCell?.textContent.trim() || '' : '';
-    const descText = single ? descCell?.textContent.trim() || '' : '';
+    const single = links.length + pictures.length === 1;
+    const has = (cell) => cell && cell.textContent.trim();
+    const parts = single ? {
+      title: has(titleCell) ? titleCell : null,
+      description: has(descCell) ? descCell : null,
+    } : {};
     return [
-      ...links.map((a) => authoredItem(a, a.querySelector('img'), titleText, descText)),
-      ...looseImages.map((img) => authoredItem(null, img, titleText, descText)),
+      ...pictures.map((picture) => pictureItem(picture, parts)),
+      ...links.map((a) => linkItem(a, a.querySelector('img'), parts)),
     ];
   });
+}
+
+/** Images placed elsewhere in the block's section (e.g. dropped in layout view). */
+function sectionItems(block) {
+  const section = block.closest('.section');
+  if (!section) return [];
+  return [...section.querySelectorAll('img')]
+    .filter((img) => !block.contains(img) && !img.closest('.block'))
+    .map((img) => pictureItem(asPicture(img), {}));
 }
 
 /** Loads assets from the live service / GraphQL endpoint. */
@@ -405,7 +494,8 @@ async function loadAssets(queryUrl) {
 
 export default async function decorate(block) {
   const config = readBlockConfig(block);
-  const authored = authoredItems(block);
+  // read authored content before the block is rebuilt
+  const authored = [...authoredItems(block), ...sectionItems(block)];
   const endpoint = config.endpoint || portalConfig.assetService || '';
   const category = authored.length ? '' : (config.category || '');
   const showSearch = String(config.search ?? 'true').toLowerCase() !== 'false';
@@ -453,8 +543,9 @@ export default async function decorate(block) {
     a.slug = slug;
   });
 
-  // detail view: ?asset=<slug>
-  const requested = new URLSearchParams(window.location.search).get('asset');
+  // detail view: ?asset=<slug> (not inside the editor)
+  document.body.classList.remove('asset-library-detail');
+  const requested = IN_EDITOR ? null : new URLSearchParams(window.location.search).get('asset');
   if (requested) {
     const pageTitle = document.querySelector('main h1')?.textContent.trim() || '';
     const asset = assets.find((a) => a.slug === requested);
@@ -475,14 +566,20 @@ export default async function decorate(block) {
     block.prepend(missing);
   }
 
+  // build every tile once; search only shows/hides them (authored elements stay in place)
+  const cards = assets.map((a) => ({ asset: a, card: buildCard(a) }));
+  grid.replaceChildren(...cards.map(({ card }) => card));
   const render = (term = '') => {
     const q = term.trim().toLowerCase();
-    const shown = assets.filter((a) => !q
-      || [a.title, a.description, a.format, ...a.tags].join(' ').toLowerCase().includes(q));
-    grid.replaceChildren(...shown.map(buildCard));
+    let shown = 0;
+    cards.forEach(({ asset: a, card }) => {
+      const match = !q || [a.title, a.description, a.format, ...a.tags].join(' ').toLowerCase().includes(q);
+      card.hidden = !match;
+      if (match) shown += 1;
+    });
     if (!assets.length) status.textContent = 'No assets are available in this category yet.';
-    else if (!shown.length) status.textContent = `No assets match “${term.trim()}”.`;
-    else status.textContent = `${shown.length} ${shown.length === 1 ? 'asset' : 'assets'}`;
+    else if (!shown) status.textContent = `No assets match “${term.trim()}”.`;
+    else status.textContent = `${shown} ${shown === 1 ? 'asset' : 'assets'}`;
   };
 
   if (showSearch && assets.length) {

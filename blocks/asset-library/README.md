@@ -1,55 +1,67 @@
 # Asset Library block
 
-Grid of downloadable brand assets (preview, title, description, format, Download button, search).
-Authors pick the files from **AEM Assets** in Document Authoring; the files are delivered from
-AEM publish.
+Grid of downloadable brand assets (preview, title, description, format, Download button, search),
+with a detail page per asset. Authors add files from **AEM Assets** in Experience Workspace —
+in the table (content view) or by drag and drop on the page (layout view).
 
-## Authoring
+## Adding assets
 
-One row per asset, or several assets in one cell:
+### Layout view (drag and drop)
 
-| Asset Library                                   |                   |                               |
-| ----------------------------------------------- | ----------------- | ----------------------------- |
-| link to the asset (inserted with AEM Assets)    | Title (optional)  | Description (optional)        |
-| link 1 ⏎ link 2 ⏎ link 3 (one per line)         |                   |                               |
+- **Add:** drag an image from the AEM Assets picker anywhere into the Asset Library section
+  (e.g. below the grid). Every image in that section becomes a tile; its **alt text** is the
+  title (Experience Workspace fills it from the asset's metadata — edit it in the image toolbar).
+- **Replace:** drag a different image from the picker onto a tile's image.
+- **Edit text:** click a tile's title or description and type (rows with Title/Description cells).
+- Inside the editor, tiles don't link to the detail page, so clicks select content.
 
-- To add assets quickly in Experience Workspace: click into the first cell of a row (or of the
-  last row), press Enter for a new line, and insert the next file with the AEM Assets picker.
-  Every link (or inserted image) in the cell becomes its own tile.
-- **Title** and **Description** cells apply only when the cell holds a single asset; otherwise the
-  title comes from the file name (`Social_Post_Template.psd` → "Social Post Template").
-- Every tile gets a detail page at `<category page>?asset=<title-as-slug>`.
-- The format pill comes from the file extension.
-- Links to images on AEM publish (`/content/dam/…`) show AEM's thumbnail rendition
-  (`cq5dam.thumbnail.319.319.png`) as preview, with the original as fallback. The Download button
-  always points to the original file.
-- Links without a file extension (e.g. a web page) show an **Open** button instead of Download.
-- Reversed artwork (title containing "Cream", "White", "Reversed"; or a description saying
-  "for dark backgrounds") gets a dark preview background.
+### Content view (table)
+
+| Asset Library                         |                   |                         |
+| ------------------------------------- | ----------------- | ----------------------- |
+| image or link (AEM Assets picker)     | Title (optional)  | Description (optional)  |
+| image 1 ⏎ image 2 ⏎ link 3            |                   |                         |
+
+- Title / Description cells belong to the asset when the row holds a single image or link;
+  otherwise titles come from alt text (images) or the file name (links).
+- Use **links** for files that aren't images (PDF, ZIP, PSD, fonts…) and for SVGs.
+- Links without a file extension (e.g. a web page) show an **Open** button.
 - Optional last row `Search | false` hides the search box.
 
-## Connect Document Authoring to AEM Assets
+## How the block treats authored content
+
+The block keeps Experience Workspace's editing hooks intact: the authored `<picture>`/`<img>`
+(with `data-image-*`) and the Title/Description cells (with `data-prose-index`) are **moved**
+into the tiles, never copied; wrappers carry the styling. Search only shows/hides tiles.
+
+## Downloads and file details
+
+- **Images on the page** are delivered from the site's media store (`./media_<hash>.<ext>`):
+  Download saves the stored original (AVIF/WebP copies as PNG) under a name built from the title.
+  Same domain, so no CORS setup is needed. Dimensions come from the image itself.
+- **Links to AEM publish** (`/content/dam/…`) download the original from AEM; saving it under its
+  own name needs CORS on publish (see `services/aem-publish-cors`), otherwise it opens in a tab.
+  Their preview is AEM's thumbnail rendition (`cq5dam.thumbnail.319.319.png`).
+- Detail pages: `<category page>?asset=<title-as-slug>`.
+- Reversed artwork (title containing "Cream", "White", "Reversed"; or a description saying
+  "for dark backgrounds") gets a dark preview background.
+
+## Connect Experience Workspace to AEM Assets
 
 Requires AEM as a Cloud Service with a publish tier; assets must be **published**.
 
 1. **Cloud Manager** → environment → *Environment variables* → add
-   `ADOBE_PROVIDED_CLIENT_ID` = `darkalley` (step: All, type: Normal). The environment restarts
-   (10–20 minutes).
-2. **Document Authoring** → site root → gear icon (site configuration) → add rows:
+   `ADOBE_PROVIDED_CLIENT_ID` = `darkalley` (step: All, type: Normal).
+2. **Site configuration** (site root → gear icon): `aem.repositoryId` =
+   `author-pXXXX-eYYYY.adobeaemcloud.com`. Don't set `aem.assets.image.type` = `link` if you want
+   to drop and replace images in layout view — that setting inserts images as links.
 
-   | key                     | value                                         |
-   | ----------------------- | --------------------------------------------- |
-   | `aem.repositoryId`      | `author-pXXXX-eYYYY.adobeaemcloud.com`        |
-   | `aem.assets.image.type` | `link` — insert images as links to the original file (recommended here) |
-
-3. Open an Asset Library page in Document Authoring, put the cursor in a row's first cell and use
-   the **AEM Assets** (image) icon in the toolbar to pick a file. Preview and publish the page.
-
-See https://www.aem.live/docs/ew/administering/set-up-aem-assets
+See https://www.aem.live/docs/ew/administering/set-up-aem-assets and
+https://www.aem.live/docs/ew/developing/layout-view
 
 ## Optional: live list from a service
 
-If a block has **no asset rows**, it loads assets from a service instead:
+If a block has **no asset rows** (and no images in its section), it loads assets from a service:
 
 | Asset Library |                                                       |
 | ------------- | ----------------------------------------------------- |
@@ -57,5 +69,4 @@ If a block has **no asset rows**, it loads assets from a service instead:
 | Endpoint      | service URL (or `assetService` in `scripts/portal-config.js`) |
 
 `services/asset-library/` contains an App Builder action that searches AEM author (QueryBuilder,
-technical account) for published assets tagged with the category tag and a public tag. See the
-header comment in `services/asset-library/index.js` for its settings.
+technical account) for published assets tagged with the category tag and a public tag.
