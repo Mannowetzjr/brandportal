@@ -417,3 +417,21 @@ body.asset-library-detail main > .section.asset-library-detail-section {
   border-bottom: 1px dashed var(--border-color);
   cursor: text;
 }
+
+/* editor only: placeholder slot (from "Add item") — the image is the drop target */
+.asset-library .asset-library-slot-drop.asset-library-slot-image {
+  display: block;
+  padding: 0;
+  background-color: var(--nb-linen);
+}
+
+.asset-library .asset-library-slot-image .asset-library-slot-hint {
+  position: absolute;
+  inset: auto 12px 12px;
+  z-index: 1;
+  padding: 6px 10px;
+  border-radius: var(--radius-s);
+  background-color: rgb(255 255 255 / 90%);
+  font-size: var(--body-font-size-xs);
+  line-height: 1.3;
+}

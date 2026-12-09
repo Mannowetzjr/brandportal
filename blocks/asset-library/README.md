@@ -8,13 +8,18 @@ in the table (content view) or by drag and drop on the page (layout view).
 
 ### Layout view (drag and drop)
 
-- **Add a tile:** click into a tile's title or description, choose **Add row below** in the
-  toolbar (or select the block and use **Edit**). The new, empty row shows as a dashed
-  **New asset** slot (editor only). Click the white field in the slot, choose **Add image** and
-  pick a file from AEM Assets — the slot becomes a tile. Fill in its title and description.
-- **Add without a row:** any image added elsewhere in the Asset Library section (e.g. at the end
-  of the intro text) also becomes a tile; its **alt text** is the title (Experience Workspace
-  fills it from the asset's metadata — edit it in the image toolbar).
+- **Add a tile:** select the Asset Library block and choose **Add item** in the block toolbar.
+  A new row with the placeholder image appears as a dashed **New asset** tile (editor only).
+  Drag an image from the AEM Assets panel onto the placeholder, then type the title and
+  description. (Layout view can only *replace* images with dropped assets — it can't insert an
+  asset into an empty spot — which is why new rows carry a placeholder image.)
+- Placeholder rows are never shown on the published site.
+- "Add item" copies the first row of the library example (`/library/blocks/asset-library`); it is
+  enabled by the `editor` sheet in `/library/blocks.json` (`block: Asset Library`,
+  `property: multi`) and the site configuration's `library` sheet (`Blocks` →
+  `/library/blocks.json`). The placeholder is `asset-library-placeholder.png` (1203 × 902 px).
+- An empty row (e.g. from "Add row below") can't take a dropped asset: delete it and use
+  **Add item** instead.
 - **Replace:** drag a different image from the picker onto a tile's image.
 - **Edit text:** click a tile's title or description and type (rows with Title/Description cells).
 - Inside the editor, tiles don't link to the detail page, so clicks select content.

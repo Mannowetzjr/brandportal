@@ -25,6 +25,18 @@ const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'svg', 'tif', 't
 /** True inside Experience Workspace layout view (or Universal Editor). */
 const IN_EDITOR = /\.(preview|ue)\.da\.live$/.test(window.location.hostname);
 
+/**
+ * The "New asset" placeholder image (blocks/asset-library/asset-library-placeholder.png) that the
+ * block library's example row carries, so "Add item" in layout view adds a row with an image that
+ * authors can replace by dropping an asset on it. Recognised by its file name, or — once the page
+ * is published and the image lives in the media store — by its unusual size, 1203 × 902.
+ */
+function isPlaceholder(img) {
+  const src = img.getAttribute('src') || '';
+  if (/asset-library-placeholder\.png/.test(src)) return true;
+  return img.getAttribute('width') === '1203' && img.getAttribute('height') === '902';
+}
+
 function safeUrl(value, base) {
   if (!value || typeof value !== 'string') return null;
   try {
@@ -298,21 +310,39 @@ function detailUrl(asset) {
  */
 function fieldWrapper(wrapper, cell, placeholder) {
   wrapper.append(cell);
-  if (!cell.textContent.trim()) {
-    wrapper.classList.add('asset-library-field-empty');
+  const update = () => {
+    wrapper.classList.toggle('asset-library-field-empty', !wrapper.textContent.trim());
+  };
+  if (!cell.textContent.trim() || IN_EDITOR) {
     wrapper.dataset.placeholder = placeholder;
+    update();
+  }
+  if (IN_EDITOR) {
+    // the inline editor changes the text in place: hide / show the label as authors type
+    new MutationObserver(update).observe(wrapper, { childList: true, subtree: true, characterData: true });
   }
   return wrapper;
 }
 
-/** Editor-only tile for an empty row: click into it and use "Add image" to add an asset. */
+/**
+ * Editor-only tile. With the placeholder image (added by "Add item"): drop an asset on it.
+ * For an empty row there is nothing to drop onto, so the hint points to "Add item".
+ */
 function buildSlot(item) {
   const li = el('li', 'asset-library-card asset-library-slot');
   const drop = el('div', 'asset-library-media asset-library-slot-drop');
-  drop.append(
-    el('span', 'asset-library-slot-hint', 'New asset: click here, then choose “Add image” in the toolbar'),
-    item.parts.asset,
-  );
+  if (item.parts.picture) {
+    drop.classList.add('asset-library-slot-image');
+    drop.append(
+      item.parts.picture,
+      el('span', 'asset-library-slot-hint', 'New asset: drag an image from AEM Assets onto this placeholder'),
+    );
+  } else {
+    drop.append(
+      el('span', 'asset-library-slot-hint', 'Empty row: use “Add item” in the block toolbar to add a new asset, and delete this row'),
+      item.parts.asset,
+    );
+  }
   const body = el('div', 'asset-library-body');
   if (item.parts.title) {
     body.append(fieldWrapper(el('div', 'asset-library-title'), item.parts.title, 'Add a title (optional)'));
@@ -517,7 +547,7 @@ function pictureItem(picture, parts) {
   const width = Number(img.getAttribute('width'));
   const height = Number(img.getAttribute('height'));
   return {
-    title: titleText || prettyName(name) || 'Image',
+    title: titleText || (media ? 'Untitled asset' : prettyName(name)) || 'Image',
     description: parts.description?.textContent.trim() || '',
     fileName: name,
     format: ext,
@@ -565,9 +595,12 @@ function authoredItems(block) {
       description: keep(descCell) ? descCell : null,
     } : {};
     return [
-      ...pictures.map((picture) => pictureItem(picture, parts)),
+      ...pictures.map((picture) => {
+        if (!isPlaceholder(picture.querySelector('img'))) return pictureItem(picture, parts);
+        return IN_EDITOR ? { slot: true, parts: { ...parts, picture } } : null;
+      }),
       ...links.map((a) => linkItem(a, a.querySelector('img'), parts)),
-    ];
+    ].filter(Boolean);
   });
 }
 
@@ -577,7 +610,11 @@ function sectionItems(block) {
   if (!section) return [];
   return [...section.querySelectorAll('img')]
     .filter((img) => !block.contains(img) && !img.closest('.block'))
-    .map((img) => pictureItem(asPicture(img), {}));
+    .map((img) => {
+      if (!isPlaceholder(img)) return pictureItem(asPicture(img), {});
+      return IN_EDITOR ? { slot: true, parts: { picture: asPicture(img) } } : null;
+    })
+    .filter(Boolean);
 }
 
 /** Loads assets from the live service / GraphQL endpoint. */
