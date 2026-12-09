@@ -24,9 +24,12 @@ in the table (content view) or by drag and drop on the page (layout view).
 - **Edit text:** click a tile's title or description and type (rows with Title/Description cells).
 - Inside the editor, tiles don't link to the detail page, so clicks select content.
 
-- **Remove a tile:** select the block → **Edit block** → click into the tile's row → **Delete row**
-  (table commands such as Delete row are only offered in the content editor, which Edit block
-  opens). In content view, put the cursor in the row and use **Delete row**.
+- **Remove a tile:** type **remove** (or *delete* / *hide*) as the tile's title. In the editor it
+  is greyed out with a "Removed" label; on the published site it disappears (no tile, no detail
+  page, not counted). Type a real title again to restore it. Layout view offers no row delete
+  (table commands only exist in content view), which is why removal works through the title.
+  The next metadata sync (`tools/asset-metadata/sync.js`) deletes rows marked this way.
+  In content view you can also delete the row directly (cursor in the row → **Delete row**).
 - An editor-only tips bar above the grid summarises these steps.
 
 ### Titles and descriptions from AEM metadata

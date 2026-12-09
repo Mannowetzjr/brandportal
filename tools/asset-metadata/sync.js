@@ -10,6 +10,8 @@
  *   title       = dc:title       || autogen:title       || file name
  *   description = dc:description || autogen:description || ''
  *
+ * Rows whose title is "remove" (or "delete" / "hide") are deleted from the page.
+ *
  * Rules (manual text always wins unless the image was swapped):
  *   - a 4th cell records the AEM path the text belongs to (never shown on the page)
  *   - recorded path == current asset  -> only EMPTY title / description / alt are filled
@@ -101,6 +103,13 @@ async function syncFile(file) {
   for (let i = rows.length - 1; i >= 0; i -= 1) {
     const row = rows[i];
     const [assetCell, titleCell = '', descCell = '', sourceCell = ''] = row.cells;
+    // tiles marked "remove" in layout view are deleted from the page
+    if (/^(remove|delete|hide)$/i.test(textOf(titleCell))) {
+      html = html.slice(0, row.start) + html.slice(row.end);
+      report.push({ row: i, removed: true, asset: aemAsset(assetCell || '')?.path
+        || decode((assetCell || '').match(/\b(?:src|href)="([^"]+)"/)?.[1] || '').split('/').pop() });
+      continue;
+    }
     const asset = assetCell && aemAsset(assetCell);
     if (!asset) continue;
     let meta;

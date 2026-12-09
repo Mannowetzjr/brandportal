@@ -31,6 +31,11 @@ const IN_EDITOR = /\.(preview|ue)\.da\.live$/.test(window.location.hostname);
  * authors can replace by dropping an asset on it. Recognised by its file name, its media-store
  * name (the store is content-addressed, so the copy is always this name), or its size 1203 × 902.
  */
+/** A Title cell reading "remove" (or "delete" / "hide") marks the tile as removed. */
+function isRemoveMarker(cell) {
+  return /^\s*(remove|delete|hide)\s*$/i.test(cell?.textContent || '');
+}
+
 const PLACEHOLDER_MEDIA = 'media_19287805327d7e0fbe34b730138dbebb778aa284c';
 
 function isPlaceholder(img) {
@@ -127,6 +132,7 @@ function toAsset(item, base) {
 
   return {
     parts: item.parts || null,
+    removed: !!item.removed,
     largePreview: safeUrl(item.largePreview, base),
     title,
     description,
@@ -359,6 +365,11 @@ function buildSlot(item) {
 function buildCard(asset) {
   const li = el('li', 'asset-library-card');
   const media = buildMedia(asset);
+  if (asset.removed) {
+    // editor only (removed tiles are dropped for visitors)
+    li.classList.add('asset-library-removed');
+    media.append(el('span', 'asset-library-removed-label', 'Removed: not shown on the portal. Type a title to restore it.'));
+  }
 
   const body = el('div', 'asset-library-body');
   // authored cells are moved into wrappers (never decorated themselves) so they stay editable
@@ -596,12 +607,16 @@ function authoredItems(block) {
       title: keep(titleCell) ? titleCell : null,
       description: keep(descCell) ? descCell : null,
     } : {};
+    // "remove" as the title removes the tile (layout view has no row delete): hidden on the
+    // published site, shown greyed out in the editor so it can be restored
+    const removed = single && isRemoveMarker(titleCell);
+    if (removed && !IN_EDITOR) return [];
     return [
       ...pictures.map((picture) => {
-        if (!isPlaceholder(picture.querySelector('img'))) return pictureItem(picture, parts);
+        if (!isPlaceholder(picture.querySelector('img'))) return { ...pictureItem(picture, parts), removed };
         return IN_EDITOR ? { slot: true, parts: { ...parts, picture } } : null;
       }),
-      ...links.map((a) => linkItem(a, a.querySelector('img'), parts)),
+      ...links.map((a) => ({ ...linkItem(a, a.querySelector('img'), parts), removed })),
     ].filter(Boolean);
   });
 }
@@ -649,7 +664,7 @@ export default async function decorate(block) {
     tips.setAttribute('role', 'note');
     [
       ['Add a tile', 'select this block → “Add item”, then drag an image from AEM Assets onto the placeholder.'],
-      ['Remove a tile', 'select this block → “Edit block”, click into the tile’s row → “Delete row”.'],
+      ['Remove a tile', 'type “remove” as its title: it disappears from the portal when you publish (type a title again to restore it).'],
       ['Titles & descriptions', 'empty ones are filled from the AEM asset’s metadata when the library is synced; text you type is kept.'],
     ].forEach(([label, text]) => {
       const p = el('p');
@@ -727,7 +742,7 @@ export default async function decorate(block) {
     cards.forEach(({ asset: a, card }) => {
       const match = !q || [a.title, a.description, a.format, ...a.tags].join(' ').toLowerCase().includes(q);
       card.hidden = !match;
-      if (match) shown += 1;
+      if (match && !a.removed) shown += 1;
     });
     if (!assets.length) status.textContent = 'No assets are available in this category yet.';
     else if (!shown) status.textContent = `No assets match “${term.trim()}”.`;
