@@ -1,0 +1,2 @@
+/* Asset tiles share the Asset Library styles (tile, grid, detail view) */
+@import url('../asset-library/asset-library.css');

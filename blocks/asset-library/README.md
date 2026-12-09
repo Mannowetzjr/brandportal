@@ -4,63 +4,52 @@ Grid of downloadable brand assets (preview, title, description, format, Download
 with a detail page per asset. Authors add files from **AEM Assets** in Experience Workspace —
 in the table (content view) or by drag and drop on the page (layout view).
 
-## Adding assets
+## Content model
 
-### Layout view (drag and drop)
+Each asset is its own **Asset** block, so layout view can select, move and delete a tile:
 
-- **Add a tile:** select the Asset Library block and choose **Add item** in the block toolbar.
-  A new row with the placeholder image appears as a dashed **New asset** tile (editor only).
-  Drag an image from the AEM Assets panel onto the placeholder, then type the title and
-  description. (Layout view can only *replace* images with dropped assets — it can't insert an
-  asset into an empty spot — which is why new rows carry a placeholder image.)
-- Placeholder rows are never shown on the published site.
-- "Add item" copies the first row of the library example (`/library/blocks/asset-library`); it is
-  enabled by the `editor` sheet in `/library/blocks.json` (`block: Asset Library`,
-  `property: multi`) and the site configuration's `library` sheet (`Blocks` →
-  `/library/blocks.json`). The placeholder is `asset-library-placeholder.png` (1203 × 902 px).
-- An empty row (e.g. from "Add row below") can't take a dropped asset: delete it and use
-  **Add item** instead.
-- **Replace:** drag a different image from the picker onto a tile's image.
-- **Edit text:** click a tile's title or description and type (rows with Title/Description cells).
-- Inside the editor, tiles don't link to the detail page, so clicks select content.
+| Asset                              |                  |                        |
+| ---------------------------------- | ---------------- | ---------------------- |
+| image or link (AEM Assets)         | Title (optional) | Description (optional) |
 
-- **Remove a tile:** type **remove** (or *delete* / *hide*) as the tile's title. In the editor it
-  is greyed out with a "Removed" label; on the published site it disappears (no tile, no detail
-  page, not counted). Type a real title again to restore it. Layout view offers no row delete
-  (table commands only exist in content view), which is why removal works through the title.
-  The next metadata sync (`tools/asset-metadata/sync.js`) deletes rows marked this way.
-  In content view you can also delete the row directly (cursor in the row → **Delete row**).
-- An editor-only tips bar above the grid summarises these steps.
+All Asset blocks of a section are shown as one grid. An **Asset Library** block without rows,
+placed above them in the same section, adds the search box, the count and detail pages
+(`?asset=<slug>`). Optional row `Search | false` hides the search box.
+
+## Editing in layout view
+
+- **Add a tile:** drag the **Asset** block from the Blocks library next to a tile, then drag an
+  image from the AEM Assets panel onto its placeholder (layout view can only *replace* images with
+  dropped assets, so new tiles carry a placeholder image). Placeholder tiles are never shown on the
+  published site.
+- **Remove a tile:** select the tile and use **Delete** (trash icon) in the block toolbar.
+- **Replace an image:** drag another image from AEM Assets onto the tile's image.
+- **Edit text:** click the title or description and type.
+- Use **links** for files that aren't images (PDF, ZIP, PSD, fonts…) and for SVGs.
+- An editor-only tips bar on the Asset Library block summarises these steps.
+
+Library: `/library/blocks.json` lists `Asset` (`/library/blocks/asset`, with the placeholder
+`asset-library-placeholder.png`, 1203 × 902) and `Asset Library` (`/library/blocks/asset-library`);
+the site configuration's `library` sheet points to it.
+
+Older pages that list assets as rows of the Asset Library block itself still render.
 
 ### Titles and descriptions from AEM metadata
 
 `tools/asset-metadata/sync.js` fills tile text from the AEM asset's metadata
-(`<asset>/jcr:content/metadata.json` on publish):
-title = `dc:title` → `autogen:title` → file name; description = `dc:description` →
-`autogen:description`. Alt text follows the title.
+(`<asset>/jcr:content/metadata.json` on publish): title = `dc:title` → `autogen:title` → file
+name; description = `dc:description` → `autogen:description`. Alt text follows the title.
 
 ```
 node tools/asset-metadata/sync.js [--dry-run] content/asset-library/*.plain.html
 ```
 
-- A 4th cell records which AEM asset the text belongs to (not shown on the page).
-- Same asset as recorded → only **empty** fields are filled: text typed by authors is kept.
-- Asset swapped (recorded ≠ current) → title, description and alt are refreshed.
+- Empty title / description / alt → filled. Text typed by authors → kept.
+- `tools/asset-metadata/state.json` records what the tool wrote for which asset: if a tile still
+  shows text written for a *different* asset (the image was swapped), it is refreshed.
+- Tables keep three columns (extra cells are removed).
 - It edits local files only; sync the pages from Document Authoring first and upload afterwards.
 - Tiles show at most three lines of description; the detail page shows all of it.
-
-### Content view (table)
-
-| Asset Library                         |                   |                         |
-| ------------------------------------- | ----------------- | ----------------------- |
-| image or link (AEM Assets picker)     | Title (optional)  | Description (optional)  |
-| image 1 ⏎ image 2 ⏎ link 3            |                   |                         |
-
-- Title / Description cells belong to the asset when the row holds a single image or link;
-  otherwise titles come from alt text (images) or the file name (links).
-- Use **links** for files that aren't images (PDF, ZIP, PSD, fonts…) and for SVGs.
-- Links without a file extension (e.g. a web page) show an **Open** button.
-- Optional last row `Search | false` hides the search box.
 
 ## How the block treats authored content
 

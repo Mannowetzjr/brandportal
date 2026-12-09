@@ -1,21 +1,16 @@
 /**
  * Asset Library — grid of downloadable brand assets (from AEM Assets) with detail pages.
  *
- * Assets come from
- *   1. block rows: | image(s) or link(s) | Title (optional) | Description (optional) |
- *   2. images placed anywhere else in the block's section — e.g. dragged from the asset picker
- *      onto the page in Experience Workspace layout view. Their alt text is the title.
- * Authored images and title/description cells are MOVED into the tiles (never copied), so in
- * layout view authors can replace images by drag and drop and edit text in place.
- * Links to AEM publish images (/content/dam/…) get AEM's thumbnail rendition as preview.
+ * Content model (layout-view friendly): each asset is its own "Asset" block
+ *   | image or link | Title (optional) | Description (optional) |
+ * so authors can select a tile and delete it with the editor's block toolbar, and add one by
+ * dragging the "Asset" block from the library. Asset blocks in a section form one grid.
+ * An "Asset Library" block without rows in the same section adds search, the count and
+ * detail pages (?asset=<slug>). Authored images and Title/Description cells are MOVED into the
+ * tiles (never copied), so layout view can replace images by drag and drop and edit text.
  *
- * Live mode (optional): when a block has no asset rows, it loads assets from a service
- *   Category | Logos      (sent as ?category=Logos)
- *   Endpoint | <url>      (or assetService in scripts/portal-config.js; an AEM GraphQL
- *                          persisted query URL also works — see services/asset-library)
- *
- * Both modes:
- *   Search   | false      (optional — hide the search box)
+ * Fallbacks: an Asset Library block WITH rows renders them as tiles itself (older pages), and one
+ * with an Endpoint row and no rows loads assets from a service (see services/asset-library).
  */
 import { readBlockConfig, toClassName } from '../../scripts/aem.js';
 import portalConfig from '../../scripts/portal-config.js';
@@ -31,11 +26,6 @@ const IN_EDITOR = /\.(preview|ue)\.da\.live$/.test(window.location.hostname);
  * authors can replace by dropping an asset on it. Recognised by its file name, its media-store
  * name (the store is content-addressed, so the copy is always this name), or its size 1203 × 902.
  */
-/** A Title cell reading "remove" (or "delete" / "hide") marks the tile as removed. */
-function isRemoveMarker(cell) {
-  return /^\s*(remove|delete|hide)\s*$/i.test(cell?.textContent || '');
-}
-
 const PLACEHOLDER_MEDIA = 'media_19287805327d7e0fbe34b730138dbebb778aa284c';
 
 function isPlaceholder(img) {
@@ -132,7 +122,6 @@ function toAsset(item, base) {
 
   return {
     parts: item.parts || null,
-    removed: !!item.removed,
     largePreview: safeUrl(item.largePreview, base),
     title,
     description,
@@ -260,6 +249,9 @@ function adaptBackground(media, img) {
   const run = () => {
     const src = img.currentSrc || img.src;
     if (!src || media.classList.contains('asset-library-media-placeholder')) return;
+    // only images from this site (published images live in its media store): reading pixels
+    // of images from other hosts needs CORS and logs console errors where it's missing
+    if (new URL(src, window.location.href).origin !== window.location.origin) return;
     measureArtwork(src).then((tone) => {
       if (tone) media.classList.toggle('asset-library-media-dark', tone === 'light');
     });
@@ -333,42 +325,18 @@ function fieldWrapper(wrapper, cell, placeholder) {
 }
 
 /**
- * Editor-only tile. With the placeholder image (added by "Add item"): drop an asset on it.
- * For an empty row there is nothing to drop onto, so the hint points to "Add item".
+ * Builds a tile. `container` is a new <li> for grids the block renders itself, or the Asset
+ * block element itself (kept, so layout view can select / move / delete it).
  */
-function buildSlot(item) {
-  const li = el('li', 'asset-library-card asset-library-slot');
-  const drop = el('div', 'asset-library-media asset-library-slot-drop');
-  if (item.parts.picture) {
-    drop.classList.add('asset-library-slot-image');
-    drop.append(
-      item.parts.picture,
-      el('span', 'asset-library-slot-hint', 'New asset: drag an image from AEM Assets onto this placeholder'),
-    );
-  } else {
-    drop.append(
-      el('span', 'asset-library-slot-hint', 'Empty row: use “Add item” in the block toolbar to add a new asset, and delete this row'),
-      item.parts.asset,
-    );
-  }
-  const body = el('div', 'asset-library-body');
-  if (item.parts.title) {
-    body.append(fieldWrapper(el('div', 'asset-library-title'), item.parts.title, 'Add a title (optional)'));
-  }
-  if (item.parts.description) {
-    body.append(fieldWrapper(el('div', 'asset-library-desc'), item.parts.description, 'Add a description (optional)'));
-  }
-  li.append(drop, body);
-  return li;
-}
-
-function buildCard(asset) {
-  const li = el('li', 'asset-library-card');
+function buildCard(asset, container = el('li')) {
+  const li = container;
+  li.classList.add('asset-library-card');
+  if (IN_EDITOR) li.classList.add('asset-library-card-editing');
   const media = buildMedia(asset);
-  if (asset.removed) {
-    // editor only (removed tiles are dropped for visitors)
-    li.classList.add('asset-library-removed');
-    media.append(el('span', 'asset-library-removed-label', 'Removed: not shown on the portal. Type a title to restore it.'));
+  if (asset.placeholder) {
+    // editor only (placeholder tiles are hidden for visitors)
+    li.classList.add('asset-library-placeholder-tile');
+    media.append(el('span', 'asset-library-slot-hint', 'Drag an image from AEM Assets onto this placeholder'));
   }
 
   const body = el('div', 'asset-library-body');
@@ -384,12 +352,12 @@ function buildCard(asset) {
   } else if (asset.description) {
     body.append(el('p', 'asset-library-desc', asset.description));
   }
-  if (!IN_EDITOR) {
+  let link = null;
+  if (!IN_EDITOR && !asset.placeholder) {
     // whole-tile link to the detail page (not in the editor, where clicks select content)
-    const link = el('a', 'asset-library-card-link');
+    link = el('a', 'asset-library-card-link');
     link.href = detailUrl(asset);
     link.setAttribute('aria-label', `${asset.title} – details`);
-    li.append(link);
   }
 
   const meta = el('p', 'asset-library-meta');
@@ -397,9 +365,9 @@ function buildCard(asset) {
     meta.append(el('span', 'asset-library-pill', m));
   });
   if (meta.children.length) body.append(meta);
-  if (asset.download) body.append(buildDownload(asset));
+  if (asset.download && !asset.placeholder) body.append(buildDownload(asset));
 
-  li.append(media, body);
+  li.replaceChildren(...[link, media, body].filter(Boolean));
   return li;
 }
 
@@ -478,7 +446,7 @@ function buildDetail(asset, assets, category) {
     const more = el('section', 'asset-detail-more');
     more.append(el('h2', '', `More in ${category || 'the Asset Library'}`));
     const grid = el('ul', 'asset-library-grid');
-    grid.append(...others.map(buildCard));
+    grid.append(...others.map((a) => buildCard(a)));
     more.append(grid);
     view.append(more);
   }
@@ -581,57 +549,74 @@ function asPicture(img) {
   return picture;
 }
 
-/**
- * Reads the assets authored in the block rows. A row's first cell holds one or more images
- * or links; its Title / Description cells belong to the asset when the row holds just one.
- */
-function authoredItems(block) {
-  return [...block.children].flatMap((row) => {
-    const [assetCell, titleCell, descCell] = row.children;
-    if (!assetCell) return [];
-    const links = [...assetCell.querySelectorAll('a[href]')];
-    const pictures = [...assetCell.querySelectorAll('img')]
-      .filter((img) => !img.closest('a'))
-      .map(asPicture);
-    if (!links.length && !pictures.length) {
-      // an empty row (e.g. added with "Add row below" in layout view) becomes an
-      // "Add asset" slot in the editor, so authors can click into it and add an image
-      if (!IN_EDITOR || CONFIG_KEYS.includes(toClassName(assetCell.textContent))) return [];
-      return [{ slot: true, parts: { asset: assetCell, title: titleCell, description: descCell } }];
-    }
-
-    const single = links.length + pictures.length === 1;
-    // in the editor, empty Title/Description cells stay visible so authors can type into them
-    const keep = (cell) => cell && (IN_EDITOR || cell.textContent.trim());
-    const parts = single ? {
-      title: keep(titleCell) ? titleCell : null,
-      description: keep(descCell) ? descCell : null,
-    } : {};
-    // "remove" as the title removes the tile (layout view has no row delete): hidden on the
-    // published site, shown greyed out in the editor so it can be restored
-    const removed = single && isRemoveMarker(titleCell);
-    if (removed && !IN_EDITOR) return [];
-    return [
-      ...pictures.map((picture) => {
-        if (!isPlaceholder(picture.querySelector('img'))) return { ...pictureItem(picture, parts), removed };
-        return IN_EDITOR ? { slot: true, parts: { ...parts, picture } } : null;
-      }),
-      ...links.map((a) => ({ ...linkItem(a, a.querySelector('img'), parts), removed })),
-    ].filter(Boolean);
-  });
+/** Reads one asset from a row's cells (image or link first), or null. */
+function rowItem(row) {
+  const [assetCell, titleCell, descCell] = row?.children || [];
+  if (!assetCell) return null;
+  const link = assetCell.querySelector('a[href]');
+  const img = [...assetCell.querySelectorAll('img')].find((i) => !i.closest('a'));
+  if (!link && !img) return null;
+  // in the editor, empty Title/Description cells stay visible so authors can type into them
+  const keep = (cell) => cell && (IN_EDITOR || cell.textContent.trim());
+  const parts = {
+    title: keep(titleCell) ? titleCell : null,
+    description: keep(descCell) ? descCell : null,
+  };
+  if (img && isPlaceholder(img)) {
+    if (!IN_EDITOR) return { placeholder: true };
+    return { ...pictureItem(asPicture(img), parts), title: 'New asset', placeholder: true };
+  }
+  return img ? pictureItem(asPicture(img), parts) : linkItem(link, link.querySelector('img'), parts);
 }
 
-/** Images placed elsewhere in the block's section (e.g. dropped in layout view). */
-function sectionItems(block) {
-  const section = block.closest('.section');
-  if (!section) return [];
-  return [...section.querySelectorAll('img')]
-    .filter((img) => !block.contains(img) && !img.closest('.block'))
-    .map((img) => {
-      if (!isPlaceholder(img)) return pictureItem(asPicture(img), {});
-      return IN_EDITOR ? { slot: true, parts: { picture: asPicture(img) } } : null;
-    })
-    .filter(Boolean);
+/** Older pages: assets authored as rows of the Asset Library block itself. */
+function authoredItems(block) {
+  return [...block.children].map(rowItem).filter((item) => item && !(item.placeholder && !IN_EDITOR));
+}
+
+/** Moves an Asset block's wrapper into its section's grid (created before the first tile). */
+function joinGrid(wrapper) {
+  const section = wrapper?.parentElement;
+  if (!section?.classList.contains('section')) return;
+  let grid = section.querySelector(':scope > .asset-grid');
+  if (!grid) {
+    grid = el('div', 'asset-grid');
+    wrapper.before(grid);
+  }
+  grid.append(wrapper);
+}
+
+/** Decorates one "Asset" block into a tile (used by blocks/asset). */
+export function decorateAssetTile(block) {
+  const wrapper = block.parentElement;
+  joinGrid(wrapper);
+  const item = rowItem(block.firstElementChild);
+  if (!item || (item.placeholder && !IN_EDITOR)) {
+    // nothing to show for visitors (empty block or an unused placeholder)
+    if (!IN_EDITOR) wrapper?.classList.add('asset-hidden');
+    return;
+  }
+  const asset = toAsset(item, window.location.href);
+  asset.placeholder = !!item.placeholder;
+  asset.slug = toClassName(asset.title) || 'asset';
+  buildCard(asset, block);
+  block.assetData = asset;
+}
+
+/** Resolves once every Asset block of the section is decorated (or after a timeout). */
+function tilesReady(section) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const check = () => {
+      const tiles = [...section.querySelectorAll('div.asset.block')];
+      if (tiles.every((t) => t.dataset.blockStatus === 'loaded') || Date.now() - started > 15000) {
+        resolve(tiles);
+      } else {
+        setTimeout(check, 50);
+      }
+    };
+    check();
+  });
 }
 
 /** Loads assets from the live service / GraphQL endpoint. */
@@ -643,41 +628,150 @@ async function loadAssets(queryUrl) {
   return (findItems(json.data || json) || []).map((item) => toAsset(item, queryUrl.origin));
 }
 
+/** Unique slugs for the detail-page URLs (?asset=<slug>), in page order. */
+function assignSlugs(assets) {
+  const used = new Set();
+  assets.forEach((a) => {
+    const base = toClassName(a.title) || toClassName(prettyName(a.fileName || '')) || 'asset';
+    let slug = base;
+    for (let i = 2; used.has(slug); i += 1) slug = `${base}-${i}`;
+    used.add(slug);
+    a.slug = slug;
+  });
+}
+
+/** Editor-only how-to notes (never shown on the published site). */
+function editorTips(controller) {
+  const tips = el('div', 'asset-library-editor-tips');
+  tips.setAttribute('role', 'note');
+  const lines = controller ? [
+    ['Add a tile', 'drag the “Asset” block from the Blocks library next to a tile, then drag an image from AEM Assets onto its placeholder.'],
+    ['Remove a tile', 'select the tile, then use Delete (trash icon) in the block toolbar.'],
+  ] : [
+    ['Tiles', 'this block lists its own rows. New pages use one “Asset” block per tile, which you can delete from the block toolbar.'],
+  ];
+  lines.push(['Titles & descriptions', 'empty ones are filled from the AEM asset’s metadata when the library is synced; text you type is kept.']);
+  lines.forEach(([label, value]) => {
+    const p = el('p');
+    p.append(el('strong', '', `${label}: `), value);
+    tips.append(p);
+  });
+  return tips;
+}
+
+/** Shows the detail view for ?asset=<slug>; returns false when the asset doesn't exist. */
+function showDetail({
+  block, assets, requested, toolbar, status, grid,
+}) {
+  const pageTitle = document.querySelector('main h1')?.textContent.trim() || '';
+  const asset = assets.find((a) => a.slug === requested);
+  if (!asset) {
+    const missing = el('p', 'asset-library-missing', 'This asset is no longer available. ');
+    const back = el('a', '', `See all ${pageTitle || 'assets'}`);
+    back.href = window.location.pathname;
+    missing.append(back);
+    block.prepend(missing);
+    return false;
+  }
+  document.body.classList.add('asset-library-detail');
+  block.closest('.section')?.classList.add('asset-library-detail-section');
+  toolbar.remove();
+  status.remove();
+  grid?.remove();
+  block.append(buildDetail(asset, assets, pageTitle));
+  document.title = `${asset.title} – ${pageTitle} | Nature’s Bounty Brand Portal`;
+  window.scrollTo(0, 0);
+  return true;
+}
+
+/** Search box + count; entries are { asset, card } where card is the element to show/hide. */
+function setupSearch({
+  toolbar, status, entries, showSearch,
+}) {
+  const render = (term = '') => {
+    const q = term.trim().toLowerCase();
+    let shown = 0;
+    entries.forEach(({ asset: a, card }) => {
+      const match = !q || [a.title, a.description, a.format, ...a.tags].join(' ').toLowerCase().includes(q);
+      card.hidden = !match;
+      if (match) shown += 1;
+    });
+    if (!entries.length) status.textContent = 'No assets are available in this category yet.';
+    else if (!shown) status.textContent = `No assets match “${term.trim()}”.`;
+    else status.textContent = `${shown} ${shown === 1 ? 'asset' : 'assets'}`;
+  };
+
+  if (showSearch && entries.length) {
+    const id = `asset-library-search-${Math.random().toString(36).slice(2, 8)}`;
+    const label = el('label', 'asset-library-search-label', 'Search assets');
+    label.htmlFor = id;
+    const input = document.createElement('input');
+    input.type = 'search';
+    input.id = id;
+    input.className = 'asset-library-search';
+    input.placeholder = 'Search assets';
+    input.autocomplete = 'off';
+    input.addEventListener('input', () => render(input.value));
+    toolbar.append(label, input);
+  } else {
+    toolbar.remove();
+  }
+  render();
+}
+
 export default async function decorate(block) {
   const config = readBlockConfig(block);
   // read authored content before the block is rebuilt
-  const authored = [...authoredItems(block), ...sectionItems(block)];
-  const slots = authored.filter((item) => item.slot);
+  const authored = authoredItems(block);
+  const section = block.closest('.section');
+  const controller = !authored.length && !!section?.querySelector('div.asset.block');
   const endpoint = config.endpoint || portalConfig.assetService || '';
-  const category = authored.length ? '' : (config.category || '');
+  const category = authored.length || controller ? '' : (config.category || '');
   const showSearch = String(config.search ?? 'true').toLowerCase() !== 'false';
 
   const toolbar = el('div', 'asset-library-toolbar');
   const status = el('p', 'asset-library-status');
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
-  const grid = el('ul', 'asset-library-grid');
-  block.replaceChildren(toolbar, status, grid);
-  if (IN_EDITOR) {
-    // how-to for layout view (never shown on the published site)
-    const tips = el('div', 'asset-library-editor-tips');
-    tips.setAttribute('role', 'note');
-    [
-      ['Add a tile', 'select this block → “Add item”, then drag an image from AEM Assets onto the placeholder.'],
-      ['Remove a tile', 'type “remove” as its title: it disappears from the portal when you publish (type a title again to restore it).'],
-      ['Titles & descriptions', 'empty ones are filled from the AEM asset’s metadata when the library is synced; text you type is kept.'],
-    ].forEach(([label, text]) => {
-      const p = el('p');
-      p.append(el('strong', '', `${label}: `), text);
-      tips.append(p);
+  const grid = controller ? null : el('ul', 'asset-library-grid');
+  block.replaceChildren(...[toolbar, status, grid].filter(Boolean));
+  if (IN_EDITOR) block.prepend(editorTips(controller));
+
+  document.body.classList.remove('asset-library-detail');
+  const requested = IN_EDITOR ? null : new URLSearchParams(window.location.search).get('asset');
+
+  if (controller) {
+    // the Asset tiles decorate after this block: finish once they are ready, without
+    // holding up the page (blocks of a section load one after another)
+    tilesReady(section).then((tiles) => {
+      if (!block.isConnected) return;
+      const entries = tiles
+        .filter((t) => t.assetData && !t.assetData.placeholder)
+        .map((t) => ({ asset: t.assetData, card: t.parentElement, tile: t }));
+      const assets = entries.map((e) => e.asset);
+      assignSlugs(assets);
+      entries.forEach(({ asset, tile }) => {
+        const link = tile.querySelector('a.asset-library-card-link');
+        if (link) link.href = detailUrl(asset);
+      });
+      if (requested && showDetail({
+        block, assets, requested, toolbar, status, grid,
+      })) return;
+      setupSearch({
+        toolbar, status, entries, showSearch,
+      });
     });
-    block.prepend(tips);
+    return;
   }
 
   let assets = [];
   const queryUrl = authored.length ? null : buildQueryUrl(endpoint, category);
   if (authored.length || !queryUrl) {
-    assets = authored.filter((item) => !item.slot).map((item) => toAsset(item, window.location.href));
+    assets = authored.map((item) => {
+      const asset = toAsset(item, window.location.href);
+      asset.placeholder = !!item.placeholder;
+      return asset;
+    });
   } else {
     block.classList.add('asset-library-loading');
     status.textContent = 'Loading assets…';
@@ -699,71 +793,18 @@ export default async function decorate(block) {
   if (wanted) {
     assets = assets.filter((a) => !a.categories.length || a.categories.includes(wanted));
   }
+  const real = assets.filter((a) => !a.placeholder);
+  assignSlugs(real);
 
-  // stable, unique slugs for the detail-page URLs (?asset=<slug>)
-  const used = new Set();
-  assets.forEach((a) => {
-    const base = toClassName(a.title) || toClassName(prettyName(a.fileName)) || 'asset';
-    let slug = base;
-    for (let i = 2; used.has(slug); i += 1) slug = `${base}-${i}`;
-    used.add(slug);
-    a.slug = slug;
-  });
-
-  // detail view: ?asset=<slug> (not inside the editor)
-  document.body.classList.remove('asset-library-detail');
-  const requested = IN_EDITOR ? null : new URLSearchParams(window.location.search).get('asset');
-  if (requested) {
-    const pageTitle = document.querySelector('main h1')?.textContent.trim() || '';
-    const asset = assets.find((a) => a.slug === requested);
-    if (asset) {
-      document.body.classList.add('asset-library-detail');
-      block.closest('.section')?.classList.add('asset-library-detail-section');
-      toolbar.remove();
-      status.remove();
-      grid.replaceWith(buildDetail(asset, assets, pageTitle));
-      document.title = `${asset.title} – ${pageTitle} | Nature’s Bounty Brand Portal`;
-      window.scrollTo(0, 0);
-      return;
-    }
-    const missing = el('p', 'asset-library-missing', 'This asset is no longer available. ');
-    const back = el('a', '', `See all ${pageTitle || 'assets'}`);
-    back.href = window.location.pathname;
-    missing.append(back);
-    block.prepend(missing);
-  }
+  if (requested && showDetail({
+    block, assets: real, requested, toolbar, status, grid,
+  })) return;
 
   // build every tile once; search only shows/hides them (authored elements stay in place)
-  const cards = assets.map((a) => ({ asset: a, card: buildCard(a) }));
-  grid.replaceChildren(...cards.map(({ card }) => card), ...slots.map(buildSlot));
-  const render = (term = '') => {
-    const q = term.trim().toLowerCase();
-    let shown = 0;
-    cards.forEach(({ asset: a, card }) => {
-      const match = !q || [a.title, a.description, a.format, ...a.tags].join(' ').toLowerCase().includes(q);
-      card.hidden = !match;
-      if (match && !a.removed) shown += 1;
-    });
-    if (!assets.length) status.textContent = 'No assets are available in this category yet.';
-    else if (!shown) status.textContent = `No assets match “${term.trim()}”.`;
-    else status.textContent = `${shown} ${shown === 1 ? 'asset' : 'assets'}`;
-  };
-
-  if (showSearch && assets.length) {
-    const id = `asset-library-search-${Math.random().toString(36).slice(2, 8)}`;
-    const label = el('label', 'asset-library-search-label', 'Search assets');
-    label.htmlFor = id;
-    const input = document.createElement('input');
-    input.type = 'search';
-    input.id = id;
-    input.className = 'asset-library-search';
-    input.placeholder = 'Search assets';
-    input.autocomplete = 'off';
-    input.addEventListener('input', () => render(input.value));
-    toolbar.append(label, input);
-  } else {
-    toolbar.remove();
-  }
-
-  render();
+  const entries = real.map((a) => ({ asset: a, card: buildCard(a) }));
+  grid.replaceChildren(...entries.map(({ card }) => card),
+    ...assets.filter((a) => a.placeholder).map((a) => buildCard(a)));
+  setupSearch({
+    toolbar, status, entries, showSearch,
+  });
 }
