@@ -47,8 +47,11 @@ into the tiles, never copied; wrappers carry the styling. Search only shows/hide
   own name needs CORS on publish (see `services/aem-publish-cors`), otherwise it opens in a tab.
   Their preview is AEM's thumbnail rendition (`cq5dam.thumbnail.319.319.png`).
 - Detail pages: `<category page>?asset=<title-as-slug>`.
-- Reversed artwork (title containing "Cream", "White", "Reversed"; or a description saying
-  "for dark backgrounds") gets a dark preview background.
+- Preview background: once an image loads, a 64×64 copy is measured. Transparent artwork with
+  light shapes (white/cream logos, badges) gets the Deep Green background; transparent artwork
+  with dark shapes gets the light one. Photos (no transparency) are unaffected. If the image can't
+  be measured (file host without CORS), the title/description keywords decide ("Cream", "White",
+  "Reversed", "for dark backgrounds").
 
 ## Connect Experience Workspace to AEM Assets
 

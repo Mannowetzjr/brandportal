@@ -190,12 +190,72 @@ function buildDownload(asset, className = 'button asset-library-download') {
   return a;
 }
 
+/**
+ * Measures artwork on a 64×64 copy: transparent images whose visible pixels are light
+ * (white or cream logos, badges) are 'light'; transparent images with dark shapes are 'dark'.
+ * Opaque images (photos) and images that can't be read (no CORS) return null.
+ */
+function measureArtwork(src) {
+  return new Promise((resolve) => {
+    const probe = new Image();
+    probe.crossOrigin = 'anonymous';
+    probe.decoding = 'async';
+    probe.addEventListener('error', () => resolve(null));
+    probe.addEventListener('load', () => {
+      try {
+        const size = 64;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(probe, 0, 0, size, size);
+        const { data } = ctx.getImageData(0, 0, size, size);
+        let visible = 0;
+        let luminance = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] > 32) {
+            visible += 1;
+            luminance += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
+          }
+        }
+        const transparent = 1 - visible / (size * size);
+        if (!visible || transparent < 0.1) {
+          resolve(null);
+          return;
+        }
+        const average = luminance / visible;
+        if (average > 0.75) resolve('light');
+        else if (average < 0.45) resolve('dark');
+        else resolve(null);
+      } catch (e) {
+        resolve(null); // canvas tainted (file host without CORS)
+      }
+    });
+    probe.src = src;
+  });
+}
+
+/** Gives light artwork a dark background (and dark artwork a light one) once the image loads. */
+function adaptBackground(media, img) {
+  const run = () => {
+    const src = img.currentSrc || img.src;
+    if (!src || media.classList.contains('asset-library-media-placeholder')) return;
+    measureArtwork(src).then((tone) => {
+      if (tone) media.classList.toggle('asset-library-media-dark', tone === 'light');
+    });
+  };
+  if (img.complete && img.naturalWidth) run();
+  else img.addEventListener('load', run, { once: true });
+}
+
 function buildMedia(asset, { large = false } = {}) {
   const media = el('div', large ? 'asset-library-media asset-detail-media' : 'asset-library-media');
   if (asset.darkPreview) media.classList.add('asset-library-media-dark');
   // tiles keep the authored <picture> (moved, so layout view can still replace it)
   if (!large && asset.parts?.picture) {
     media.append(asset.parts.picture);
+    const img = asset.parts.picture.querySelector('img');
+    if (img) adaptBackground(media, img);
     return media;
   }
   // the detail view shows the original image; tiles use the (smaller) preview
@@ -221,6 +281,7 @@ function buildMedia(asset, { large = false } = {}) {
     });
     img.src = src.href;
     media.append(img);
+    adaptBackground(media, img);
   } else {
     showPlaceholder(media, asset);
   }
