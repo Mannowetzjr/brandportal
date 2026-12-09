@@ -231,6 +231,38 @@ function detailUrl(asset) {
   return `${window.location.pathname}?asset=${encodeURIComponent(asset.slug)}`;
 }
 
+/**
+ * Puts an authored cell into a wrapper. Empty cells (editor only) get a placeholder label on
+ * the wrapper and stay clickable, so authors can type into them.
+ */
+function fieldWrapper(wrapper, cell, placeholder) {
+  wrapper.append(cell);
+  if (!cell.textContent.trim()) {
+    wrapper.classList.add('asset-library-field-empty');
+    wrapper.dataset.placeholder = placeholder;
+  }
+  return wrapper;
+}
+
+/** Editor-only tile for an empty row: click into it and use "Add image" to add an asset. */
+function buildSlot(item) {
+  const li = el('li', 'asset-library-card asset-library-slot');
+  const drop = el('div', 'asset-library-media asset-library-slot-drop');
+  drop.append(
+    el('span', 'asset-library-slot-hint', 'New asset: click here, then choose “Add image” in the toolbar'),
+    item.parts.asset,
+  );
+  const body = el('div', 'asset-library-body');
+  if (item.parts.title) {
+    body.append(fieldWrapper(el('div', 'asset-library-title'), item.parts.title, 'Add a title (optional)'));
+  }
+  if (item.parts.description) {
+    body.append(fieldWrapper(el('div', 'asset-library-desc'), item.parts.description, 'Add a description (optional)'));
+  }
+  li.append(drop, body);
+  return li;
+}
+
 function buildCard(asset) {
   const li = el('li', 'asset-library-card');
   const media = buildMedia(asset);
@@ -240,13 +272,11 @@ function buildCard(asset) {
   const title = el('div', 'asset-library-title');
   title.setAttribute('role', 'heading');
   title.setAttribute('aria-level', '3');
-  if (asset.parts?.title) title.append(asset.parts.title);
+  if (asset.parts?.title) fieldWrapper(title, asset.parts.title, asset.title);
   else title.textContent = asset.title;
   body.append(title);
   if (asset.parts?.description) {
-    const desc = el('div', 'asset-library-desc');
-    desc.append(asset.parts.description);
-    body.append(desc);
+    body.append(fieldWrapper(el('div', 'asset-library-desc'), asset.parts.description, 'Add a description'));
   } else if (asset.description) {
     body.append(el('p', 'asset-library-desc', asset.description));
   }
@@ -459,13 +489,19 @@ function authoredItems(block) {
     const pictures = [...assetCell.querySelectorAll('img')]
       .filter((img) => !img.closest('a'))
       .map(asPicture);
-    if (!links.length && !pictures.length) return [];
+    if (!links.length && !pictures.length) {
+      // an empty row (e.g. added with "Add row below" in layout view) becomes an
+      // "Add asset" slot in the editor, so authors can click into it and add an image
+      if (!IN_EDITOR || CONFIG_KEYS.includes(toClassName(assetCell.textContent))) return [];
+      return [{ slot: true, parts: { asset: assetCell, title: titleCell, description: descCell } }];
+    }
 
     const single = links.length + pictures.length === 1;
-    const has = (cell) => cell && cell.textContent.trim();
+    // in the editor, empty Title/Description cells stay visible so authors can type into them
+    const keep = (cell) => cell && (IN_EDITOR || cell.textContent.trim());
     const parts = single ? {
-      title: has(titleCell) ? titleCell : null,
-      description: has(descCell) ? descCell : null,
+      title: keep(titleCell) ? titleCell : null,
+      description: keep(descCell) ? descCell : null,
     } : {};
     return [
       ...pictures.map((picture) => pictureItem(picture, parts)),
@@ -496,6 +532,7 @@ export default async function decorate(block) {
   const config = readBlockConfig(block);
   // read authored content before the block is rebuilt
   const authored = [...authoredItems(block), ...sectionItems(block)];
+  const slots = authored.filter((item) => item.slot);
   const endpoint = config.endpoint || portalConfig.assetService || '';
   const category = authored.length ? '' : (config.category || '');
   const showSearch = String(config.search ?? 'true').toLowerCase() !== 'false';
@@ -510,7 +547,7 @@ export default async function decorate(block) {
   let assets = [];
   const queryUrl = authored.length ? null : buildQueryUrl(endpoint, category);
   if (authored.length || !queryUrl) {
-    assets = authored.map((item) => toAsset(item, window.location.href));
+    assets = authored.filter((item) => !item.slot).map((item) => toAsset(item, window.location.href));
   } else {
     block.classList.add('asset-library-loading');
     status.textContent = 'Loading assets…';
@@ -568,7 +605,7 @@ export default async function decorate(block) {
 
   // build every tile once; search only shows/hides them (authored elements stay in place)
   const cards = assets.map((a) => ({ asset: a, card: buildCard(a) }));
-  grid.replaceChildren(...cards.map(({ card }) => card));
+  grid.replaceChildren(...cards.map(({ card }) => card), ...slots.map(buildSlot));
   const render = (term = '') => {
     const q = term.trim().toLowerCase();
     let shown = 0;

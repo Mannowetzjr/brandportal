@@ -8,9 +8,13 @@ in the table (content view) or by drag and drop on the page (layout view).
 
 ### Layout view (drag and drop)
 
-- **Add:** drag an image from the AEM Assets picker anywhere into the Asset Library section
-  (e.g. below the grid). Every image in that section becomes a tile; its **alt text** is the
-  title (Experience Workspace fills it from the asset's metadata — edit it in the image toolbar).
+- **Add a tile:** click into a tile's title or description, choose **Add row below** in the
+  toolbar (or select the block and use **Edit**). The new, empty row shows as a dashed
+  **New asset** slot (editor only). Click the white field in the slot, choose **Add image** and
+  pick a file from AEM Assets — the slot becomes a tile. Fill in its title and description.
+- **Add without a row:** any image added elsewhere in the Asset Library section (e.g. at the end
+  of the intro text) also becomes a tile; its **alt text** is the title (Experience Workspace
+  fills it from the asset's metadata — edit it in the image toolbar).
 - **Replace:** drag a different image from the picker onto a tile's image.
 - **Edit text:** click a tile's title or description and type (rows with Title/Description cells).
 - Inside the editor, tiles don't link to the detail page, so clicks select content.
