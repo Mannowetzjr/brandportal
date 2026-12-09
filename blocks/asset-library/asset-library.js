@@ -28,12 +28,14 @@ const IN_EDITOR = /\.(preview|ue)\.da\.live$/.test(window.location.hostname);
 /**
  * The "New asset" placeholder image (blocks/asset-library/asset-library-placeholder.png) that the
  * block library's example row carries, so "Add item" in layout view adds a row with an image that
- * authors can replace by dropping an asset on it. Recognised by its file name, or — once the page
- * is published and the image lives in the media store — by its unusual size, 1203 × 902.
+ * authors can replace by dropping an asset on it. Recognised by its file name, its media-store
+ * name (the store is content-addressed, so the copy is always this name), or its size 1203 × 902.
  */
+const PLACEHOLDER_MEDIA = 'media_19287805327d7e0fbe34b730138dbebb778aa284c';
+
 function isPlaceholder(img) {
   const src = img.getAttribute('src') || '';
-  if (/asset-library-placeholder\.png/.test(src)) return true;
+  if (/asset-library-placeholder\.png/.test(src) || src.includes(PLACEHOLDER_MEDIA)) return true;
   return img.getAttribute('width') === '1203' && img.getAttribute('height') === '902';
 }
 
