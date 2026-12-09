@@ -643,6 +643,21 @@ export default async function decorate(block) {
   status.setAttribute('aria-live', 'polite');
   const grid = el('ul', 'asset-library-grid');
   block.replaceChildren(toolbar, status, grid);
+  if (IN_EDITOR) {
+    // how-to for layout view (never shown on the published site)
+    const tips = el('div', 'asset-library-editor-tips');
+    tips.setAttribute('role', 'note');
+    [
+      ['Add a tile', 'select this block → “Add item”, then drag an image from AEM Assets onto the placeholder.'],
+      ['Remove a tile', 'select this block → “Edit block”, click into the tile’s row → “Delete row”.'],
+      ['Titles & descriptions', 'empty ones are filled from the AEM asset’s metadata when the library is synced; text you type is kept.'],
+    ].forEach(([label, text]) => {
+      const p = el('p');
+      p.append(el('strong', '', `${label}: `), text);
+      tips.append(p);
+    });
+    block.prepend(tips);
+  }
 
   let assets = [];
   const queryUrl = authored.length ? null : buildQueryUrl(endpoint, category);

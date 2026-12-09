@@ -24,6 +24,28 @@ in the table (content view) or by drag and drop on the page (layout view).
 - **Edit text:** click a tile's title or description and type (rows with Title/Description cells).
 - Inside the editor, tiles don't link to the detail page, so clicks select content.
 
+- **Remove a tile:** select the block → **Edit block** → click into the tile's row → **Delete row**
+  (table commands such as Delete row are only offered in the content editor, which Edit block
+  opens). In content view, put the cursor in the row and use **Delete row**.
+- An editor-only tips bar above the grid summarises these steps.
+
+### Titles and descriptions from AEM metadata
+
+`tools/asset-metadata/sync.js` fills tile text from the AEM asset's metadata
+(`<asset>/jcr:content/metadata.json` on publish):
+title = `dc:title` → `autogen:title` → file name; description = `dc:description` →
+`autogen:description`. Alt text follows the title.
+
+```
+node tools/asset-metadata/sync.js [--dry-run] content/asset-library/*.plain.html
+```
+
+- A 4th cell records which AEM asset the text belongs to (not shown on the page).
+- Same asset as recorded → only **empty** fields are filled: text typed by authors is kept.
+- Asset swapped (recorded ≠ current) → title, description and alt are refreshed.
+- It edits local files only; sync the pages from Document Authoring first and upload afterwards.
+- Tiles show at most three lines of description; the detail page shows all of it.
+
 ### Content view (table)
 
 | Asset Library                         |                   |                         |
