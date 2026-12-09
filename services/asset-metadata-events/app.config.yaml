@@ -1,0 +1,21 @@
+# Adobe App Builder configuration for the AEM Assets event receiver.
+# Values come from the App Builder project's environment (.env locally) — never commit secrets.
+application:
+  runtimeManifest:
+    packages:
+      brandportal:
+        license: Apache-2.0
+        actions:
+          asset-metadata-events:
+            function: index.js
+            web: 'yes'
+            runtime: nodejs:20
+            inputs:
+              GITHUB_REPO: $GITHUB_REPO
+              GITHUB_TOKEN: $GITHUB_TOKEN
+              ASSET_ROOT: $ASSET_ROOT
+              EVENT_TYPES: $EVENT_TYPES
+            annotations:
+              raw-http: true
+              require-adobe-auth: false
+              final: true

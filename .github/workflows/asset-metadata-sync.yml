@@ -1,0 +1,49 @@
+# Fills Asset Library tile titles, descriptions and alt text from AEM Assets metadata
+# (tools/asset-metadata/sync-da.js). Runs
+#   - every 5 minutes: picks up assets newly added to tiles and metadata changed in AEM
+#   - on "Run workflow" (Actions tab), optionally for one asset
+#   - when AEM reports a metadata change (repository_dispatch "asset-metadata-changed", sent by
+#     services/asset-metadata-events)
+# Changed pages are saved in Document Authoring, previewed and published.
+name: Asset metadata sync
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      asset:
+        description: 'Only pages using this AEM asset path (e.g. /content/dam/…/image.jpg); empty = all'
+        required: false
+        default: ''
+  repository_dispatch:
+    types: [asset-metadata-changed]
+
+concurrency:
+  group: asset-metadata-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Wait for AEM publish (event-triggered runs)
+        if: github.event_name == 'repository_dispatch'
+        run: sleep 60
+      - name: Sync tiles with AEM metadata
+        env:
+          ASSET: ${{ github.event.client_payload.asset || github.event.inputs.asset || '' }}
+          IMS_CLIENT_ID: ${{ secrets.IMS_CLIENT_ID }}
+          IMS_CLIENT_SECRET: ${{ secrets.IMS_CLIENT_SECRET }}
+          IMS_SCOPES: ${{ vars.IMS_SCOPES }}
+          AEM_ADMIN_API_KEY: ${{ secrets.AEM_ADMIN_API_KEY }}
+          PUBLISH: 'true'
+        run: node tools/asset-metadata/sync-da.js
